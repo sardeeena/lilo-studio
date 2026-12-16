@@ -21,6 +21,7 @@ import com.example.playback.Media3PlaybackController
 import com.example.playback.PlaybackController
 import com.example.playback.SessionPlaybackController
 
+@OptIn(markerClass = [UnstableApi::class])
 class AppContainer(context: Context) {
 
   private val appContext = context.applicationContext
@@ -72,7 +73,6 @@ class AppContainer(context: Context) {
     PlaybackRepository(database.playbackStateDao())
   }
 
-  @OptIn(markerClass = [UnstableApi::class])
   val playbackController: PlaybackController by lazy {
     // Robolectric has no real Android media-session service/binder. Keep UI tests
     // deterministic while physical devices always use the production Media3 engine.
