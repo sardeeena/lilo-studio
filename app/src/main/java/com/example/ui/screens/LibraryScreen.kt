@@ -112,6 +112,7 @@ fun LibraryScreen(
   onCreatePlaylistAndAdd: suspend (name: String, mediaIds: List<Long>) -> PlaylistMutationResult,
   onAddToQueue: (mediaIds: List<Long>) -> Unit,
   onPlayMediaNow: (mediaId: Long) -> Unit,
+  onReorderFolderMedia: (folderId: Long, orderedMediaIds: List<Long>) -> Unit,
   onPlayNext: (mediaIds: List<Long>) -> Unit,
   onOpenQueue: () -> Unit,
   modifier: Modifier = Modifier,
@@ -492,6 +493,7 @@ fun LibraryScreen(
         openedFolder = null
         onPlayMediaNow(mediaId)
       },
+      onReorder = { orderedIds -> onReorderFolderMedia(folder.id, orderedIds) },
     )
   }
 
@@ -737,22 +739,33 @@ private fun FolderContentsSheet(
   mediaItems: List<MediaItemEntity>,
   onDismiss: () -> Unit,
   onPlay: (Long) -> Unit,
+  onReorder: (List<Long>) -> Unit,
 ) {
-  var sortByName by remember { mutableStateOf(true) }
-  val orderedItems = if (sortByName) mediaItems.sortedBy { it.displayName.lowercase() } else mediaItems.sortedByDescending { it.dateAdded }
+  var sortMode by remember(folder.id) { mutableStateOf("MANUAL") }
+  var manualOrderIds by remember(folder.id, mediaItems) { mutableStateOf(mediaItems.sortedBy { it.folderOrder }.map { it.id }) }
+  val orderedItems = when (sortMode) {
+    "NAME" -> mediaItems.sortedBy { it.displayName.lowercase() }
+    "RECENT" -> mediaItems.sortedByDescending { it.dateAdded }
+    else -> {
+      val byId = mediaItems.associateBy { it.id }
+      manualOrderIds.mapNotNull { byId[it] } + mediaItems.filter { it.id !in manualOrderIds }
+    }
+  }
   ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
       Text(folder.displayName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
       Text("${mediaItems.size} indexed media items", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = sortByName, onClick = { sortByName = true }, label = { Text("Name") })
-        FilterChip(selected = !sortByName, onClick = { sortByName = false }, label = { Text("Recently added") })
+        FilterChip(selected = sortMode == "MANUAL", onClick = { sortMode = "MANUAL" }, label = { Text("Manual order") })
+        FilterChip(selected = sortMode == "NAME", onClick = { sortMode = "NAME" }, label = { Text("Name") })
+        FilterChip(selected = sortMode == "RECENT", onClick = { sortMode = "RECENT" }, label = { Text("Recently added") })
       }
       if (orderedItems.isEmpty()) {
         Text("No indexed media found in this folder.", modifier = Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
       } else {
         LazyColumn(modifier = Modifier.fillMaxWidth().height(420.dp)) {
           items(orderedItems, key = { it.id }) { item ->
+            val itemIndex = orderedItems.indexOfFirst { it.id == item.id }
             Row(
               modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onPlay(item.id) }, onLongClick = { onPlay(item.id) }).padding(vertical = 10.dp, horizontal = 4.dp),
               verticalAlignment = Alignment.CenterVertically,
@@ -762,6 +775,32 @@ private fun FolderContentsSheet(
               Column(modifier = Modifier.weight(1f)) {
                 Text(item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                 Text("${item.mediaType.label} · ${formatDuration(item.duration)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+              if (sortMode == "MANUAL") {
+                TextButton(
+                  onClick = {
+                    val next = manualOrderIds.toMutableList()
+                    if (itemIndex > 0) {
+                      val moved = next.removeAt(itemIndex)
+                      next.add(itemIndex - 1, moved)
+                      manualOrderIds = next
+                      onReorder(next)
+                    }
+                  },
+                  enabled = itemIndex > 0,
+                ) { Text("↑") }
+                TextButton(
+                  onClick = {
+                    val next = manualOrderIds.toMutableList()
+                    if (itemIndex < next.lastIndex) {
+                      val moved = next.removeAt(itemIndex)
+                      next.add(itemIndex + 1, moved)
+                      manualOrderIds = next
+                      onReorder(next)
+                    }
+                  },
+                  enabled = itemIndex < orderedItems.lastIndex,
+                ) { Text("↓") }
               }
               TextButton(onClick = { onPlay(item.id) }, enabled = item.availabilityStatus == MediaAvailability.AVAILABLE) { Text("Play") }
             }
