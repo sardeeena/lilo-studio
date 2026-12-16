@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,9 @@ fun PlayerScreen(
   onOpenQueue: () -> Unit,
 ) {
   var performanceLock by remember { mutableStateOf(false) }
+  var videoFullscreen by remember { mutableStateOf(false) }
+  var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+  BackHandler(enabled = videoFullscreen) { videoFullscreen = false }
   val hostView = LocalView.current
   DisposableEffect(hostView, performanceLock) {
     hostView.keepScreenOn = performanceLock
@@ -82,7 +86,7 @@ fun PlayerScreen(
   Column(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
   ) {
-    Row(
+    if (!videoFullscreen) Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -99,7 +103,15 @@ fun PlayerScreen(
         TextButton(onClick = { performanceLock = !performanceLock }) {
           Text(if (performanceLock) "UNLOCK" else "STAGE LOCK")
         }
-        if (!performanceLock) {
+        if (isVideo) {
+          TextButton(onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT }) {
+            Text(if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "FIT" else "FILL")
+          }
+          TextButton(onClick = { videoFullscreen = !videoFullscreen }) {
+            Text(if (videoFullscreen) "EXIT FULL" else "FULLSCREEN")
+          }
+        }
+        if (!performanceLock && !videoFullscreen) {
           TextButton(onClick = onOpenQueue) {
             Icon(Icons.Filled.QueueMusic, contentDescription = null)
             Text("Queue")
@@ -113,13 +125,16 @@ fun PlayerScreen(
         factory = { context ->
           PlayerView(context).apply {
             useController = false
-            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            resizeMode = videoResizeMode
             player = viewModel.mediaPlayer
           }
         },
-        update = { playerView -> playerView.player = viewModel.mediaPlayer },
+        update = { playerView ->
+          playerView.player = viewModel.mediaPlayer
+          playerView.resizeMode = videoResizeMode
+        },
         onRelease = { playerView -> playerView.player = null },
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
+        modifier = if (videoFullscreen) Modifier.fillMaxWidth().weight(1f).background(androidx.compose.ui.graphics.Color.Black) else Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
       )
     } else {
       Box(
