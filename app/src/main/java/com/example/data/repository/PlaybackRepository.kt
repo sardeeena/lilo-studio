@@ -24,6 +24,14 @@ class PlaybackRepository(private val playbackStateDao: PlaybackStateDao) {
       playbackStateDao.upsertPlaybackState(state)
     }
 
+  suspend fun savePlaybackPosition(queueEntryId: Long, positionMs: Long) =
+    queueMutex.withLock {
+      val current = playbackStateDao.getPlaybackState() ?: PlaybackStateEntity()
+      playbackStateDao.upsertPlaybackState(
+        current.copy(currentEntryId = queueEntryId, currentPosition = positionMs.coerceAtLeast(0L))
+      )
+    }
+
   suspend fun setCurrentQueueEntry(queueEntryId: Long?) =
     queueMutex.withLock {
       val current = playbackStateDao.getPlaybackState() ?: PlaybackStateEntity()
