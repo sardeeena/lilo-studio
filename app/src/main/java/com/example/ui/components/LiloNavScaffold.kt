@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -103,19 +103,11 @@ private fun MiniVideoPlayerOverlay(
         modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
       ) {
-        IconButton(onClick = { wide = !wide }) {
-          Icon(
-            imageVector = if (wide) androidx.compose.material.icons.Icons.Filled.CloseFullscreen else androidx.compose.material.icons.Icons.Filled.OpenInFull,
-            contentDescription = if (wide) "Shrink mini player" else "Enlarge mini player",
-            tint = androidx.compose.ui.graphics.Color.White,
-          )
+        TextButton(onClick = { wide = !wide }) {
+          Text(if (wide) "SMALL" else "WIDE", color = androidx.compose.ui.graphics.Color.White)
         }
-        IconButton(onClick = onExpand) {
-          Icon(
-            imageVector = androidx.compose.material.icons.Icons.Filled.Fullscreen,
-            contentDescription = "Open full player",
-            tint = androidx.compose.ui.graphics.Color.White,
-          )
+        TextButton(onClick = onExpand) {
+          Text("OPEN", color = androidx.compose.ui.graphics.Color.White)
         }
       }
     }
@@ -388,7 +380,6 @@ private fun LiloNavHost(
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
         onPlayMediaNow = viewModel::playMediaNow,
-        onReorderFolderMedia = viewModel::reorderFolderMedia,
         onPlayNext = viewModel::playNextMedia,
         onAddPlaylistToQueue = viewModel::appendPlaylistToQueue,
         onLoadThumbnail = viewModel::loadThumbnail,
@@ -411,6 +402,7 @@ private fun LiloNavHost(
         onCreatePlaylistAndAdd = viewModel::createPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
         onPlayMediaNow = viewModel::playMediaNow,
+        onReorderFolderMedia = viewModel::reorderFolderMedia,
         onPlayNext = viewModel::playNextMedia,
         onOpenQueue = onOpenQueue,
       )
