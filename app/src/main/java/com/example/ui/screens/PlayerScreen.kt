@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -112,11 +117,11 @@ fun PlayerScreen(
         modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        TextButton(onClick = { videoFullscreen = false }) {
-          Text("EXIT FULLSCREEN")
+        IconButton(onClick = { videoFullscreen = false }) {
+          Icon(Icons.Filled.FullscreenExit, contentDescription = "Exit fullscreen", tint = androidx.compose.ui.graphics.Color.White)
         }
-        TextButton(onClick = onBack, enabled = !performanceLock) {
-          Text("MINIMIZE")
+        IconButton(onClick = onBack, enabled = !performanceLock) {
+          Icon(Icons.Filled.AspectRatio, contentDescription = "Minimize video", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
       Row(
@@ -165,21 +170,20 @@ fun PlayerScreen(
       }
       Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
       Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { performanceLock = !performanceLock }) {
-          Text(if (performanceLock) "UNLOCK" else "STAGE LOCK")
+        IconButton(onClick = { performanceLock = !performanceLock }) {
+          Icon(if (performanceLock) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (performanceLock) "Unlock stage controls" else "Lock stage controls")
         }
         if (isVideo) {
-          TextButton(onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT }) {
-            Text(if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "FIT" else "FILL")
+          IconButton(onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT }) {
+            Icon(Icons.Filled.AspectRatio, contentDescription = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "Fill video" else "Fit video")
           }
-          TextButton(onClick = { videoFullscreen = !videoFullscreen }) {
-            Text(if (videoFullscreen) "EXIT FULL" else "FULLSCREEN")
+          IconButton(onClick = { videoFullscreen = !videoFullscreen }) {
+            Icon(if (videoFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, contentDescription = if (videoFullscreen) "Exit fullscreen" else "Fullscreen")
           }
         }
         if (!performanceLock && !videoFullscreen) {
-          TextButton(onClick = onOpenQueue) {
-            Icon(Icons.Filled.QueueMusic, contentDescription = null)
-            Text("Queue")
+          IconButton(onClick = onOpenQueue) {
+            Icon(Icons.Filled.QueueMusic, contentDescription = "Open queue")
           }
         }
       }
