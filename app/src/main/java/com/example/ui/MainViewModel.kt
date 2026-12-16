@@ -606,6 +606,10 @@ class MainViewModel(
     playbackController.setVolume(volume)
   }
 
+  fun setEqualizerBand(band: Int, gainMb: Int) {
+    (playbackController as? Media3PlaybackController)?.setEqualizerBand(band, gainMb)
+  }
+
   fun seekPlayback(positionMs: Long) {
     playbackController.seekTo(positionMs)
   }
