@@ -59,11 +59,11 @@ class LiloPlaybackService : MediaSessionService() {
 
       val band = args.getString(KEY_EQ_BAND)
       val gainDb = args.getFloat(KEY_EQ_GAIN_DB, Float.NaN)
-      if (band !in requestedGainsMb.keys || !gainDb.isFinite()) {
+      if (band == null || !requestedGainsMb.containsKey(band) || !gainDb.isFinite()) {
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
       }
 
-      requestedGainsMb[band!!] = (gainDb.coerceIn(-10f, 10f) * 100f).toInt()
+      requestedGainsMb[band] = (gainDb.coerceIn(-10f, 10f) * 100f).toInt()
       applyEqualizerGains()
       return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
