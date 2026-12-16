@@ -251,6 +251,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     sendEqualizerGain(band, safeGain)
   }
 
+  // Keep the last UI values locally so a restarted/reconnected service receives them again.
   private fun applyEqualizerGains() {
     equalizerGainsDb.forEach { (band, gainDb) -> sendEqualizerGain(band, gainDb) }
   }
