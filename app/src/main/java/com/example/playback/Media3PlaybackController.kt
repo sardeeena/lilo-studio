@@ -123,10 +123,13 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     }
     if (currentChanged) currentPositionMs = positionMs.coerceAtLeast(0L)
 
+    val activeEntry = this.queue.firstOrNull { entry -> entry.entry.id == this.currentEntryId }
     _session.update {
       it.copy(
         queue = queue,
-        currentEntry = this.queue.firstOrNull { entry -> entry.entry.id == this.currentEntryId },
+        currentEntry = activeEntry,
+        positionMs = currentPositionMs,
+        durationMs = activeEntry?.media?.duration ?: 0L,
         repeatMode = repeatMode,
         shuffleEnabled = shuffleEnabled,
         shuffleSeed = shuffleSeed,
@@ -137,6 +140,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   }
 
   override fun playEntry(entryId: Long) {
+    if (queue.none { it.entry.id == entryId }) return
     desiredPlayWhenReady = true
     currentEntryId = entryId
     currentPositionMs = 0L
@@ -238,6 +242,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
       appliedCurrentEntryId = null
       currentEntryId = null
       currentPositionMs = 0L
+      desiredPlayWhenReady = false
       publish(player)
       return
     }
