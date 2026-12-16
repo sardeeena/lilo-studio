@@ -190,6 +190,10 @@ fun LiloStudioRoot(
                 onOpenQueue = openQueue,
                 onPrevious = viewModel::skipPreviousInQueue,
                 onNext = viewModel::skipNextInQueue,
+                isPlaying = uiState.isPlaying,
+                onTogglePlayPause = viewModel::togglePlayback,
+                isPlaying = uiState.isPlaying,
+                onTogglePlayPause = viewModel::togglePlayback,
               )
             }
           }
