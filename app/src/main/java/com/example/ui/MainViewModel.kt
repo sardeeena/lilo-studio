@@ -72,6 +72,9 @@ data class MainUiState(
   val playbackState: PlaybackStateEntity = PlaybackStateEntity(),
   val shuffleSeed: Long = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED,
   val isPlaying: Boolean = false,
+  val playbackPositionMs: Long = 0L,
+  val playbackDurationMs: Long = 0L,
+  val playbackErrorMessage: String? = null,
   val statusMessage: String? = null,
 ) {
   val audioCount: Int
@@ -163,6 +166,9 @@ class MainViewModel(
           ),
         shuffleSeed = seed,
         isPlaying = session.status == PlaybackStatus.PLAYING,
+        playbackPositionMs = session.positionMs,
+        playbackDurationMs = session.durationMs,
+        playbackErrorMessage = session.errorMessage,
       )
     }
 
@@ -237,6 +243,9 @@ class MainViewModel(
         playbackState = playback.playbackState,
         shuffleSeed = playback.shuffleSeed,
         isPlaying = playback.isPlaying,
+        playbackPositionMs = playback.playbackPositionMs,
+        playbackDurationMs = playback.playbackDurationMs,
+        playbackErrorMessage = playback.playbackErrorMessage,
         statusMessage = statusMsg,
       )
     }
@@ -655,6 +664,9 @@ class MainViewModel(
     val playbackState: PlaybackStateEntity,
     val shuffleSeed: Long,
     val isPlaying: Boolean,
+    val playbackPositionMs: Long,
+    val playbackDurationMs: Long,
+    val playbackErrorMessage: String?,
   )
 
   companion object {
