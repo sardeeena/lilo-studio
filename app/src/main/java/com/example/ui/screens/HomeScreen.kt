@@ -82,6 +82,7 @@ fun HomeScreen(
   onCreatePlaylist: suspend (String, List<Long>) -> PlaylistMutationResult,
   onAppendMediaToPlaylist: (Long, List<Long>) -> Unit,
   onAddToQueue: (List<Long>) -> Unit,
+  onPlayMediaNow: (Long) -> Unit,
   onPlayNext: (List<Long>) -> Unit,
   onAddPlaylistToQueue: (Long) -> Unit,
   onLoadThumbnail: suspend (String) -> ImageBitmap?,
@@ -247,6 +248,7 @@ fun HomeScreen(
                   onLoadThumbnail = onLoadThumbnail,
                   onAddToPlaylist = { addToPlaylistMediaIds = listOf(item.id) },
                   onAddToQueue = { onAddToQueue(listOf(item.id)) },
+                  onPlayMediaNow = { onPlayMediaNow(item.id) },
                   onPlayNext = { onPlayNext(listOf(item.id)) },
                 )
               }
@@ -429,6 +431,7 @@ fun HomeScreen(
                   onLoadThumbnail = onLoadThumbnail,
                   onAddToPlaylist = { addToPlaylistMediaIds = listOf(fav.media.id) },
                   onAddToQueue = { onAddToQueue(listOf(fav.media.id)) },
+                  onPlayMediaNow = { onPlayMediaNow(fav.media.id) },
                   onPlayNext = { onPlayNext(listOf(fav.media.id)) },
                 )
               }
@@ -467,6 +470,7 @@ private fun HomeMediaThumbnailCard(
   onLoadThumbnail: suspend (String) -> ImageBitmap?,
   onAddToPlaylist: () -> Unit,
   onAddToQueue: () -> Unit,
+  onPlayMediaNow: () -> Unit,
   onPlayNext: () -> Unit,
 ) {
   var menuExpanded by remember { mutableStateOf(false) }
@@ -481,7 +485,7 @@ private fun HomeMediaThumbnailCard(
           color = MaterialTheme.colorScheme.outlineVariant,
           shape = RoundedCornerShape(14.dp),
         )
-        .clickable { menuExpanded = true },
+        .clickable(onClick = onPlayMediaNow),
     color = MaterialTheme.colorScheme.surfaceContainer,
   ) {
     Row(
