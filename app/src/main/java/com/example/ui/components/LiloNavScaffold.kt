@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +95,7 @@ import com.example.ui.theme.StudioMagenta
 @OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun MiniVideoPlayerOverlay(
+  uiState: MainUiState,
   viewModel: MainViewModel,
   onExpand: () -> Unit,
   onDismiss: () -> Unit,
@@ -137,6 +142,22 @@ private fun MiniVideoPlayerOverlay(
         }
         IconButton(onClick = onDismiss) {
           Icon(Icons.Filled.Close, contentDescription = "Hide mini player", tint = androidx.compose.ui.graphics.Color.White)
+        }
+      }
+      Row(
+        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth()
+          .background(Color.Black.copy(alpha = 0.72f)).padding(horizontal = 8.dp, vertical = 2.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+      ) {
+        IconButton(onClick = viewModel::skipPreviousInQueue) {
+          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous video", tint = Color.White)
+        }
+        IconButton(onClick = viewModel::togglePlayback) {
+          Icon(if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (uiState.isPlaying) "Pause" else "Play", tint = Color.White)
+        }
+        IconButton(onClick = viewModel::skipNextInQueue) {
+          Icon(Icons.Filled.SkipNext, contentDescription = "Next video", tint = Color.White)
         }
       }
     }
@@ -286,6 +307,7 @@ fun LiloStudioRoot(
               )
               if (showMiniVideo) {
                 MiniVideoPlayerOverlay(
+                  uiState = uiState,
                   viewModel = viewModel,
                   onExpand = openPlayer,
                   onDismiss = { dismissedMiniVideoEntryId = currentQueueItem?.entry?.id },
@@ -385,6 +407,7 @@ fun LiloStudioRoot(
           )
           if (showMiniVideo) {
             MiniVideoPlayerOverlay(
+              uiState = uiState,
               viewModel = viewModel,
               onExpand = openPlayer,
               onDismiss = { dismissedMiniVideoEntryId = currentQueueItem?.entry?.id },
