@@ -42,5 +42,12 @@ object DatabaseMigrations {
       }
     }
 
-  val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+  val MIGRATION_3_4 =
+    object : Migration(3, 4) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `media_items` ADD COLUMN `folder_path` TEXT NOT NULL DEFAULT ''")
+      }
+    }
+
+  val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }
