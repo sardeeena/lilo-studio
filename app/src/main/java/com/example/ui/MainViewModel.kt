@@ -474,15 +474,21 @@ class MainViewModel(
         return@launch
       }
       val existing = uiState.value.queue.firstOrNull { it.media.id == mediaId }
-      if (existing != null) {
-        playbackController.playEntry(existing.entry.id)
-      } else {
-        val entryIds = playbackRepository.appendMedia(listOf(mediaId))
-        val entryId = entryIds.firstOrNull() ?: return@launch
-        // Wait until the Room-backed queue has reached the controller before selecting it.
-        uiState.first { state -> state.queue.any { it.entry.id == entryId } }
-        playbackController.playEntry(entryId)
-      }
+      val entryId =
+        if (existing != null) {
+          existing.entry.id
+        } else {
+          val insertedIds = playbackRepository.appendMedia(listOf(mediaId))
+          val insertedId = insertedIds.firstOrNull() ?: return@launch
+          // The controller can only select an entry after the Room queue is observed.
+          uiState.first { state -> state.queue.any { it.entry.id == insertedId } }
+          insertedId
+        }
+
+      // Select in the live player first so its session snapshot cannot be overwritten
+      // by the previous Room currentEntryId while the state flow catches up.
+      playbackController.playEntry(entryId)
+      playbackRepository.setCurrentQueueEntry(entryId)
       statusMessageState.value = "Playing selected media"
     }
   }
@@ -598,7 +604,9 @@ class MainViewModel(
   }
 
   fun selectCurrentQueueEntry(queueEntryId: Long) {
+    // Update the player snapshot immediately, then persist the same selection.
     playbackController.playEntry(queueEntryId)
+    viewModelScope.launch { playbackRepository.setCurrentQueueEntry(queueEntryId) }
   }
 
   val mediaPlayer: Player?
