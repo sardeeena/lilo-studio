@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
@@ -440,6 +441,23 @@ class MainViewModel(
   }
 
   // --- M3 Separate Playback Queue Operations ---
+
+  /** Play a library item immediately without requiring the user to prepare a queue. */
+  fun playMediaNow(mediaId: Long) {
+    viewModelScope.launch {
+      val existing = uiState.value.queue.firstOrNull { it.media.id == mediaId }
+      if (existing != null) {
+        playbackController.playEntry(existing.entry.id)
+      } else {
+        val entryIds = playbackRepository.appendMedia(listOf(mediaId))
+        val entryId = entryIds.firstOrNull() ?: return@launch
+        // Wait until the Room-backed queue has reached the controller before selecting it.
+        uiState.first { state -> state.queue.any { it.entry.id == entryId } }
+        playbackController.playEntry(entryId)
+      }
+      statusMessageState.value = "Playing selected media"
+    }
+  }
 
   fun appendMediaToQueue(mediaIds: List<Long>) {
     if (mediaIds.isEmpty()) return
