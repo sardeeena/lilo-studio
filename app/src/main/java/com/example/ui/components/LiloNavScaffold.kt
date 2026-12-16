@@ -187,7 +187,6 @@ fun LiloStudioRoot(
                 onNavigate = navigateTo,
                 onOpenPlaylist = openPlaylist,
                 onOpenQueue = openQueue,
-                onOpenPlayer = openPlayer,
               )
             }
             if (currentQueueItem != null && currentNavDestination?.route != ROUTE_QUEUE) {
@@ -199,8 +198,6 @@ fun LiloStudioRoot(
                 onOpenQueue = openPlayer,
                 onPrevious = viewModel::skipPreviousInQueue,
                 onNext = viewModel::skipNextInQueue,
-                isPlaying = uiState.isPlaying,
-                onTogglePlayPause = viewModel::togglePlayback,
                 isPlaying = uiState.isPlaying,
                 onTogglePlayPause = viewModel::togglePlayback,
               )
@@ -222,9 +219,11 @@ fun LiloStudioRoot(
                 queueIndex = currentQueueIndex,
                 queueSize = uiState.queue.size,
                 progressFraction = progressFraction,
-                onOpenQueue = openQueue,
+                onOpenQueue = openPlayer,
                 onPrevious = viewModel::skipPreviousInQueue,
                 onNext = viewModel::skipNextInQueue,
+                isPlaying = uiState.isPlaying,
+                onTogglePlayPause = viewModel::togglePlayback,
               )
             }
             NavigationBar(
@@ -294,7 +293,6 @@ private fun LiloNavHost(
   onNavigate: (MainDestination) -> Unit,
   onOpenPlaylist: (Long) -> Unit,
   onOpenQueue: () -> Unit,
-  onOpenPlayer: () -> Unit,
 ) {
   NavHost(
     navController = navController,
