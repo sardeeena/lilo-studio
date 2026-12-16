@@ -134,7 +134,7 @@ fun LiloStudioRoot(
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val useNavigationRail = maxWidth >= 600.dp
 
-    if (useNavigationRail) {
+    if (useNavigationRail && currentNavDestination?.route != ROUTE_PLAYER) {
       Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -217,7 +217,7 @@ fun LiloStudioRoot(
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-          Column(modifier = Modifier.fillMaxWidth()) {
+          if (currentNavDestination?.route != ROUTE_PLAYER) Column(modifier = Modifier.fillMaxWidth()) {
             if (currentQueueItem != null && currentNavDestination?.route != ROUTE_QUEUE) {
               MiniPlayerBar(
                 currentItem = currentQueueItem,
@@ -334,6 +334,7 @@ private fun LiloNavHost(
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onCreatePlaylistAndAdd = viewModel::createPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
+        onPlayMediaNow = viewModel::playMediaNow,
         onPlayNext = viewModel::playNextMedia,
         onOpenQueue = onOpenQueue,
       )
