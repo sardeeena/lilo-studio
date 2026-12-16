@@ -15,7 +15,7 @@ import com.example.data.repository.LibraryRepository
 import com.example.data.repository.PlaybackRepository
 import com.example.data.repository.PlaylistRepository
 import com.example.playback.PlaybackController
-import com.example.playback.SessionPlaybackController
+import com.example.playback.Media3PlaybackController
 
 class AppContainer(context: Context) {
 
@@ -69,6 +69,6 @@ class AppContainer(context: Context) {
   }
 
   val playbackController: PlaybackController by lazy {
-    SessionPlaybackController()
+    Media3PlaybackController(appContext)
   }
 }
