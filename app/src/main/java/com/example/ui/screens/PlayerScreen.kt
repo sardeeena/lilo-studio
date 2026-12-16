@@ -94,6 +94,9 @@ fun PlayerScreen(
   val duration = (uiState.playbackDurationMs.takeIf { it > 0L } ?: current?.media?.duration ?: 0L).coerceAtLeast(0L)
   val position = uiState.playbackPositionMs.coerceIn(0L, duration)
   val isVideo = current?.media?.mediaType == MediaType.VIDEO
+  var bassGain by remember(viewModel) { mutableStateOf(0f) }
+  var midGain by remember(viewModel) { mutableStateOf(0f) }
+  var trebleGain by remember(viewModel) { mutableStateOf(0f) }
 
   if (isVideo && videoFullscreen) {
     Box(
@@ -278,6 +281,25 @@ fun PlayerScreen(
     }
 
     Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 6.dp),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Text("EQUALIZER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+      EqualizerGainRow("Bass", bassGain, current != null && !performanceLock) {
+        bassGain = it
+        viewModel.setEqualizerGain("bass", it)
+      }
+      EqualizerGainRow("Mid", midGain, current != null && !performanceLock) {
+        midGain = it
+        viewModel.setEqualizerGain("mid", it)
+      }
+      EqualizerGainRow("Treble", trebleGain, current != null && !performanceLock) {
+        trebleGain = it
+        viewModel.setEqualizerGain("treble", it)
+      }
+    }
+
+    Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -372,5 +394,37 @@ fun PlayerScreen(
       )
     }
   }
+  }
+}
+
+
+@Composable
+private fun EqualizerGainRow(
+  label: String,
+  gainDb: Float,
+  enabled: Boolean,
+  onGainChange: (Float) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Text(label, modifier = Modifier.size(width = 48.dp, height = 24.dp), style = MaterialTheme.typography.labelMedium)
+    Slider(
+      value = gainDb,
+      onValueChange = onGainChange,
+      valueRange = -10f..10f,
+      steps = 19,
+      modifier = Modifier.weight(1f),
+      enabled = enabled,
+    )
+    Text(
+      String.format(java.util.Locale.US, "%+.0f dB", gainDb),
+      modifier = Modifier.size(width = 52.dp, height = 24.dp),
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.End,
+    )
   }
 }
