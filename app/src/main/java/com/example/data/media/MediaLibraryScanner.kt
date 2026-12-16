@@ -285,16 +285,16 @@ class MediaLibraryScanner(
     }
 
     val visitedDocIds = HashSet<String>()
-    val pendingDirs = ArrayDeque<String>()
+    val pendingDirs = ArrayDeque<Pair<String, String>>()
     val seenFileUris = HashSet<String>()
     var folderMediaCount = 0
     var folderEnumerationClean = true
 
-    pendingDirs.add(rootDocId)
+    pendingDirs.add(rootDocId to "")
 
     while (pendingDirs.isNotEmpty()) {
       currentCoroutineContext().ensureActive()
-      val dirId = pendingDirs.removeFirst()
+      val (dirId, relativePath) = pendingDirs.removeFirst()
       if (!visitedDocIds.add(dirId)) continue
 
       when (val result = documentAccessor.listChildren(treeUri, dirId)) {
@@ -328,12 +328,13 @@ class MediaLibraryScanner(
             currentCoroutineContext().ensureActive()
             if (entry.isDirectory) {
               if (!visitedDocIds.contains(entry.documentId)) {
-                pendingDirs.add(entry.documentId)
+                val childPath = if (relativePath.isBlank()) entry.displayName else "$relativePath/${entry.displayName}"
+                pendingDirs.add(entry.documentId to childPath)
               }
             } else {
               seenFileUris.add(entry.uri.toString())
               val importedOrUpdated =
-                processDiscoveredEntry(entry = entry, sourceTreeUri = treeUri.toString())
+                processDiscoveredEntry(entry = entry, sourceTreeUri = treeUri.toString(), sourceFolderPath = relativePath)
               if (importedOrUpdated) {
                 folderMediaCount++
               }
@@ -369,6 +370,7 @@ class MediaLibraryScanner(
   private suspend fun processDiscoveredEntry(
     entry: DocumentEntry,
     sourceTreeUri: String?,
+    sourceFolderPath: String = "",
   ): Boolean {
     _scanProgress.update {
       it.copy(
@@ -430,6 +432,7 @@ class MediaLibraryScanner(
         trackTitle = extracted.title,
         sourceTreeUri = sourceTreeUri ?: existing?.sourceTreeUri,
         thumbnailPath = thumbnailPath,
+        folderPath = if (sourceTreeUri != null) sourceFolderPath else existing?.folderPath.orEmpty(),
       )
 
     mediaItemDao.upsertPreservingIdentity(entity)
