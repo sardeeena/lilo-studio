@@ -392,6 +392,7 @@ private fun LiloNavHost(
         },
         onAddEntriesToQueue = viewModel::appendPlaylistEntriesToQueue,
         onPlayEntriesNext = viewModel::playNextPlaylistEntries,
+        onPlayMediaNow = viewModel::playMediaNow,
       )
     }
     composable(ROUTE_PLAYER) {
