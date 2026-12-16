@@ -290,6 +290,41 @@ class LiloDatabaseTest {
   }
 
   @Test
+  fun `clear library removes indexed media and dependent records but preserves playlists`() = runTest {
+    val mediaDao = database.mediaItemDao()
+    val folderDao = database.mediaFolderDao()
+    val playlistDao = database.playlistDao()
+    val playbackDao = database.playbackStateDao()
+
+    val audioId = mediaDao.insertIgnore(sampleAudio().copy(sourceTreeUri = "content://tree/music"))
+    folderDao.upsertFolder(
+      MediaFolderEntity(treeUri = "content://tree/music", displayName = "Music", addedAt = 1_000L)
+    )
+    val playlistId = playlistDao.insertPlaylist(
+      PlaylistEntity(name = "Keep this playlist", createdAt = 1_000L, updatedAt = 1_000L)
+    )
+    playlistDao.appendMediaToPlaylist(playlistId, listOf(audioId), timestamp = 1_000L)
+    database.favoriteDao().addFavorite(FavoriteEntity(mediaId = audioId, createdAt = 1_000L))
+    database.historyDao().upsertHistory(
+      PlaybackHistoryEntity(mediaId = audioId, lastPlayedAt = 1_000L, lastPosition = 12_000L, playCount = 1)
+    )
+    playbackDao.insertQueueEntries(
+      listOf(QueueEntryEntity(mediaId = audioId, position = 0, addedAt = 1_000L))
+    )
+
+    mediaDao.clearAllMedia()
+    folderDao.clearAllFolders()
+
+    assertTrue(mediaDao.observeAllMedia().first().isEmpty())
+    assertTrue(folderDao.observeAllFolders().first().isEmpty())
+    assertTrue(database.favoriteDao().observeFavorites().first().isEmpty())
+    assertTrue(database.historyDao().observeHistory().first().isEmpty())
+    assertTrue(playbackDao.observeQueue().first().isEmpty())
+    assertTrue(playlistDao.observePlaylistEntries(playlistId).first().isEmpty())
+    assertNotNull(playlistDao.getPlaylistById(playlistId))
+  }
+
+  @Test
   fun `migration 1 through 4 preserves existing media, playlists, and adds nested folder paths`() = runTest {
     val dbFile = File(tempFolder.newFolder(), "migration_test.db")
     val v1SchemaFile = findSchemaFile(version = 1)
