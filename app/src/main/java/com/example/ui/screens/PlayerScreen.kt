@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -94,9 +95,9 @@ fun PlayerScreen(
   val duration = (uiState.playbackDurationMs.takeIf { it > 0L } ?: current?.media?.duration ?: 0L).coerceAtLeast(0L)
   val position = uiState.playbackPositionMs.coerceIn(0L, duration)
   val isVideo = current?.media?.mediaType == MediaType.VIDEO
-  var bassGain by remember(viewModel) { mutableStateOf(0f) }
-  var midGain by remember(viewModel) { mutableStateOf(0f) }
-  var trebleGain by remember(viewModel) { mutableStateOf(0f) }
+  val bassGain by viewModel.bassGainDb.collectAsStateWithLifecycle()
+  val midGain by viewModel.midGainDb.collectAsStateWithLifecycle()
+  val trebleGain by viewModel.trebleGainDb.collectAsStateWithLifecycle()
 
   if (isVideo && videoFullscreen) {
     Box(
@@ -286,15 +287,12 @@ fun PlayerScreen(
     ) {
       Text("EQUALIZER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
       EqualizerGainRow("Bass", bassGain, current != null && !performanceLock) {
-        bassGain = it
         viewModel.setEqualizerGain("bass", it)
       }
       EqualizerGainRow("Mid", midGain, current != null && !performanceLock) {
-        midGain = it
         viewModel.setEqualizerGain("mid", it)
       }
       EqualizerGainRow("Treble", trebleGain, current != null && !performanceLock) {
-        trebleGain = it
         viewModel.setEqualizerGain("treble", it)
       }
     }
