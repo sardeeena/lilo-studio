@@ -123,9 +123,7 @@ class LiloPlaybackService : MediaSessionService() {
       for (index in 0 until effect.numberOfBands.toInt()) {
         val band = index.toShort()
         val centerHz = effect.getCenterFreq(band) / 1000
-        val key = when {
-          else -> EqualizerBandClassifier.classify(centerHz)
-        }
+        val key = EqualizerBandClassifier.classify(centerHz)
         val target = requestedGainsMb.getValue(key).coerceIn(minLevel, maxLevel)
         effect.setBandLevel(band, target.toShort())
       }
