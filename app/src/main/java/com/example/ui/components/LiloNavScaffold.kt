@@ -283,7 +283,7 @@ fun LiloStudioRoot(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
           if (currentNavDestination?.route != ROUTE_PLAYER) Column(modifier = Modifier.fillMaxWidth()) {
-            if (currentQueueItem != null && currentNavDestination?.route != ROUTE_QUEUE) {
+            if (currentQueueItem != null && currentQueueItem.media.mediaType != MediaType.VIDEO && currentNavDestination?.route != ROUTE_QUEUE) {
               MiniPlayerBar(
                 currentItem = currentQueueItem,
                 queueIndex = currentQueueIndex,
