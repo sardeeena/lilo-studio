@@ -77,6 +77,7 @@ fun PlayerScreen(
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
   BackHandler(enabled = videoFullscreen || performanceLock) {
     if (videoFullscreen) videoFullscreen = false
+    else if (performanceLock) performanceLock = false
   }
   val hostView = LocalView.current
   val context = LocalContext.current
@@ -120,8 +121,8 @@ fun PlayerScreen(
         IconButton(onClick = { videoFullscreen = false }) {
           Icon(Icons.Filled.FullscreenExit, contentDescription = "Exit fullscreen", tint = androidx.compose.ui.graphics.Color.White)
         }
-        IconButton(onClick = onBack, enabled = !performanceLock) {
-          Icon(Icons.Filled.AspectRatio, contentDescription = "Minimize video", tint = androidx.compose.ui.graphics.Color.White)
+        IconButton(onClick = { videoFullscreen = false }, enabled = !performanceLock) {
+          Icon(Icons.Filled.AspectRatio, contentDescription = "Return to player controls", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
       Row(
@@ -156,9 +157,8 @@ fun PlayerScreen(
     ) {
       if (!performanceLock) {
         if (isVideo) {
-          TextButton(onClick = onBack) {
-            Icon(Icons.Filled.ArrowBack, contentDescription = null)
-            Text("MINIMIZE")
+          IconButton(onClick = onBack) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = "Minimize video")
           }
         } else {
           IconButton(onClick = onBack) {
@@ -263,7 +263,7 @@ fun PlayerScreen(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Text("VOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      var volume by remember { mutableStateOf(1f) }
+      var volume by remember(viewModel) { mutableStateOf(1f) }
       Slider(
         value = volume,
         onValueChange = {
