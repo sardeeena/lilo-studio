@@ -1,0 +1,6 @@
+{
+  "name": "Lilo Studio",
+  "description": "Local video player and AIMP3-inspired playlist manager for Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

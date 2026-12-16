@@ -1,0 +1,56 @@
+package com.example.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.example.MainActivity
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class MainNavigationUiTest {
+
+  @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
+
+  @Test
+  fun `navigates across all six main destinations and updates settings`() {
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_home").assertIsDisplayed()
+    composeRule.onNodeWithText("Lilo Studio").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("nav_tab_library").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_library").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("nav_tab_playlists").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_playlists").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("nav_tab_history").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_history").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("nav_tab_favorites").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_favorites").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("nav_tab_settings").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_settings").assertIsDisplayed()
+
+    composeRule.onNodeWithTag("settings_theme_light").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("settings_speed_1.5x").performClick()
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithTag("nav_tab_home").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_home").assertIsDisplayed()
+  }
+}

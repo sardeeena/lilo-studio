@@ -1,0 +1,344 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.data.local.db.LiloDatabase
+import com.example.data.local.db.RepeatMode
+import com.example.data.preferences.ThemeMode
+import com.example.data.preferences.UserPreferences
+import com.example.ui.components.LiloStudioTopHeader
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+  preferences: UserPreferences,
+  onThemeChange: (ThemeMode) -> Unit,
+  onSpeedChange: (Float) -> Unit,
+  onResumeChange: (Boolean) -> Unit,
+  onAutoPlayNextChange: (Boolean) -> Unit,
+  onRepeatChange: (RepeatMode) -> Unit,
+  onShuffleChange: (Boolean) -> Unit,
+  onSubtitlesChange: (Boolean) -> Unit,
+  onSubtitleSizeChange: (Int) -> Unit,
+  onBackgroundAudioChange: (Boolean) -> Unit,
+  onRememberBrightnessChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier = modifier.fillMaxSize().testTag("screen_settings")) {
+    LiloStudioTopHeader(
+      title = "Settings",
+      subtitle = "Appearance, playback defaults & local studio info",
+    )
+
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      item {
+        SettingsCard(title = "Appearance") {
+          Text(
+            text = "Theme",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            ThemeMode.entries.forEach { mode ->
+              val selected = preferences.themeMode == mode
+              FilterChip(
+                selected = selected,
+                onClick = { onThemeChange(mode) },
+                modifier = Modifier.testTag("settings_theme_${mode.name.lowercase()}"),
+                label = { Text(mode.label) },
+                colors =
+                  FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                  ),
+              )
+            }
+          }
+        }
+      }
+
+      item {
+        SettingsCard(title = "Playback Defaults") {
+          Text(
+            text = "Default Playback Speed",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            UserPreferences.SUPPORTED_SPEEDS.forEach { speed ->
+              val selected = preferences.defaultPlaybackSpeed == speed
+              val label =
+                if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x"
+              FilterChip(
+                selected = selected,
+                onClick = { onSpeedChange(speed) },
+                modifier = Modifier.testTag("settings_speed_$label"),
+                label = { Text(label) },
+                colors =
+                  FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                  ),
+              )
+            }
+          }
+
+          Spacer(modifier = Modifier.height(14.dp))
+          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+          Spacer(modifier = Modifier.height(14.dp))
+
+          Text(
+            text = "Default Repeat Mode",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            RepeatMode.entries.forEach { mode ->
+              val selected = preferences.repeatPreference == mode
+              FilterChip(
+                selected = selected,
+                onClick = { onRepeatChange(mode) },
+                modifier = Modifier.testTag("settings_repeat_${mode.name.lowercase()}"),
+                label = { Text(mode.label) },
+                colors =
+                  FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                  ),
+              )
+            }
+          }
+
+          Spacer(modifier = Modifier.height(12.dp))
+          SettingsSwitchRow(
+            title = "Resume playback position",
+            subtitle = "Continue local videos from where you left off",
+            checked = preferences.resumePlayback,
+            testTag = "settings_switch_resume",
+            onCheckedChange = onResumeChange,
+          )
+          SettingsSwitchRow(
+            title = "Auto-play next queued item",
+            subtitle = "Advance automatically through the active queue",
+            checked = preferences.autoPlayNext,
+            testTag = "settings_switch_autoplay",
+            onCheckedChange = onAutoPlayNextChange,
+          )
+          SettingsSwitchRow(
+            title = "Shuffle by default",
+            subtitle = "Randomize queue order without altering saved playlists",
+            checked = preferences.shufflePreference,
+            testTag = "settings_switch_shuffle",
+            onCheckedChange = onShuffleChange,
+          )
+        }
+      }
+
+      item {
+        SettingsCard(title = "Subtitles & Audio") {
+          SettingsSwitchRow(
+            title = "Enable subtitles by default",
+            subtitle = "Load embedded or matching subtitle tracks automatically",
+            checked = preferences.subtitlesEnabled,
+            testTag = "settings_switch_subtitles",
+            onCheckedChange = onSubtitlesChange,
+          )
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "Subtitle font size",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = "${preferences.subtitleFontSizeSp} sp",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+              )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              IconButton(
+                onClick = { onSubtitleSizeChange(preferences.subtitleFontSizeSp - 2) },
+                enabled = preferences.subtitleFontSizeSp > 12,
+                modifier = Modifier.testTag("settings_subtitle_decrease"),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.Remove,
+                  contentDescription = "Decrease subtitle font size",
+                )
+              }
+              IconButton(
+                onClick = { onSubtitleSizeChange(preferences.subtitleFontSizeSp + 2) },
+                enabled = preferences.subtitleFontSizeSp < 32,
+                modifier = Modifier.testTag("settings_subtitle_increase"),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.Add,
+                  contentDescription = "Increase subtitle font size",
+                )
+              }
+            }
+          }
+          SettingsSwitchRow(
+            title = "Background audio playback",
+            subtitle = "Keep audio playing when leaving the player (optional)",
+            checked = preferences.backgroundAudioEnabled,
+            testTag = "settings_switch_background_audio",
+            onCheckedChange = onBackgroundAudioChange,
+          )
+          SettingsSwitchRow(
+            title = "Remember screen brightness",
+            subtitle = "Restore your preferred player brightness gesture level",
+            checked = preferences.rememberBrightness,
+            testTag = "settings_switch_brightness",
+            onCheckedChange = onRememberBrightnessChange,
+          )
+        }
+      }
+
+      item {
+        SettingsCard(title = "About Lilo Studio") {
+          InfoRow(label = "Application", value = "Lilo Studio 1.0")
+          InfoRow(label = "Package ID", value = "com.lilostudio.player")
+          InfoRow(label = "Network Mode", value = "100% Offline (No Cloud / No Ads)")
+          InfoRow(
+            label = "Database Schema",
+            value = "Room SQLite v${LiloDatabase.DATABASE_VERSION} (Non-destructive)",
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SettingsCard(
+  title: String,
+  content: @Composable () -> Unit,
+) {
+  Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
+    Surface(
+      modifier = Modifier.fillMaxWidth(),
+      shape = MaterialTheme.shapes.large,
+      color = MaterialTheme.colorScheme.surfaceContainer,
+      border =
+        androidx.compose.foundation.BorderStroke(
+          width = 1.dp,
+          color = MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+      Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+        Text(
+          text = title.uppercase(),
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        content()
+      }
+    }
+  }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+  title: String,
+  subtitle: String,
+  checked: Boolean,
+  testTag: String,
+  onCheckedChange: (Boolean) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Switch(
+      checked = checked,
+      onCheckedChange = onCheckedChange,
+      modifier = Modifier.testTag(testTag),
+    )
+  }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+      text = value,
+      style = MaterialTheme.typography.labelMedium,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+  }
+}
