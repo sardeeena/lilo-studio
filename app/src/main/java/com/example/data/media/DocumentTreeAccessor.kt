@@ -41,6 +41,8 @@ interface DocumentTreeAccessor {
 
   fun hasPersistedReadPermission(uri: Uri): Boolean
 
+  fun releasePersistedReadPermission(uri: Uri) = Unit
+
   fun checkDocumentAccess(uri: Uri): DocumentCheckResult
 
   fun getTreeRootDocumentId(treeUri: Uri): String?
@@ -68,6 +70,12 @@ class SafDocumentTreeAccessor(private val contentResolver: ContentResolver) : Do
     contentResolver.persistedUriPermissions.any { permission ->
       permission.uri == uri && permission.isReadPermission
     }
+
+  override fun releasePersistedReadPermission(uri: Uri) {
+    runCatching {
+      contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+  }
 
   override fun checkDocumentAccess(uri: Uri): DocumentCheckResult {
     return try {
