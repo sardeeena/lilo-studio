@@ -82,6 +82,13 @@ class LibraryRepository(
     mediaFolderDao.deleteById(folderId)
   }
 
+  suspend fun clearIndexedLibrary() {
+    // Room cascades remove dependent queue, playlist-entry, favorite and history rows.
+    // Original audio/video files on device storage are never deleted.
+    mediaItemDao.clearAllMedia()
+    mediaFolderDao.clearAllFolders()
+  }
+
   suspend fun reorderFolderMedia(treeUri: String, orderedMediaIds: List<Long>) {
     mediaItemDao.reorderFolderMedia(treeUri = treeUri, orderedMediaIds = orderedMediaIds)
   }

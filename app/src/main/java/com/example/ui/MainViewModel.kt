@@ -339,6 +339,15 @@ class MainViewModel(
     libraryRepository.cancelScan()
   }
 
+  fun clearIndexedLibrary() {
+    viewModelScope.launch {
+      playbackController.pause()
+      playbackRepository.clearQueue()
+      libraryRepository.clearIndexedLibrary()
+      statusMessageState.value = "Library index cleared. Your original files are untouched."
+    }
+  }
+
   fun removeFolderReference(folderId: Long) {
     viewModelScope.launch { libraryRepository.removeFolderReference(folderId) }
   }
@@ -591,6 +600,10 @@ class MainViewModel(
 
   fun togglePlayback() {
     playbackController.togglePlayPause()
+  }
+
+  fun setPlaybackVolume(volume: Float) {
+    playbackController.setVolume(volume)
   }
 
   fun seekPlayback(positionMs: Long) {

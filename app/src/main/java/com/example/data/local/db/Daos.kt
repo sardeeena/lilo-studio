@@ -113,6 +113,9 @@ interface MediaItemDao {
 
   @Query("DELETE FROM media_items WHERE id = :mediaId")
   suspend fun deleteById(mediaId: Long)
+
+  @Query("DELETE FROM media_items")
+  suspend fun clearAllMedia()
 }
 
 @Dao
@@ -152,6 +155,9 @@ interface MediaFolderDao {
 
   @Query("DELETE FROM media_folders WHERE id = :folderId")
   suspend fun deleteById(folderId: Long)
+
+  @Query("DELETE FROM media_folders")
+  suspend fun clearAllFolders()
 }
 
 @Dao
