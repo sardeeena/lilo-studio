@@ -99,7 +99,6 @@ class LibraryRepository(
   suspend fun clearIndexedLibrary() {
     // Release the app's persisted read grants as well as deleting its index.
     // The media files themselves are never deleted from device storage.
-    val savedFolders = folders.first()
     database?.withTransaction {
       mediaItemDao.clearAllMedia()
       mediaFolderDao.clearAllFolders()
@@ -107,9 +106,7 @@ class LibraryRepository(
       mediaItemDao.clearAllMedia()
       mediaFolderDao.clearAllFolders()
     }
-    savedFolders.forEach { folder ->
-      documentAccessor?.releasePersistedReadPermission(Uri.parse(folder.treeUri))
-    }
+    documentAccessor?.releaseAllPersistedReadPermissions()
   }
 
   suspend fun reorderFolderMedia(treeUri: String, orderedMediaIds: List<Long>) {
