@@ -68,6 +68,7 @@ const val ROUTE_PLAYER = "player"
 
 fun playlistDetailRoute(playlistId: Long): String = "playlist_detail/$playlistId"
 
+@OptIn(UnstableApi::class)
 @Composable
 fun LiloStudioRoot(
   uiState: MainUiState,
