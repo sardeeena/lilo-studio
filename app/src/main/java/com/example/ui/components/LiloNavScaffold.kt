@@ -245,16 +245,25 @@ private fun LiloNavHost(
     startDestination = MainDestination.HOME.route,
   ) {
     composable(MainDestination.HOME.route) {
-      HomeScreen(uiState = uiState, onNavigate = onNavigate)
+      HomeScreen(
+        uiState = uiState,
+        onNavigate = onNavigate,
+        onLoadThumbnail = viewModel::loadThumbnail,
+      )
     }
     composable(MainDestination.LIBRARY.route) {
       LibraryScreen(
-        mediaItems = uiState.filteredMediaItems,
-        totalMediaCount = uiState.mediaItems.size,
-        audioCount = uiState.audioCount,
-        videoCount = uiState.videoCount,
-        selectedFilter = uiState.libraryFilter,
+        uiState = uiState,
         onFilterSelected = viewModel::setLibraryFilter,
+        onSearchQueryChange = viewModel::setLibrarySearchQuery,
+        onSortSelected = viewModel::setLibrarySort,
+        onImportFolder = viewModel::importFolder,
+        onImportDocuments = viewModel::importDocuments,
+        onRescan = viewModel::rescanLibrary,
+        onCancelScan = viewModel::cancelScan,
+        onRemoveFolder = viewModel::removeFolderReference,
+        onToggleFavorite = viewModel::toggleFavorite,
+        onLoadThumbnail = viewModel::loadThumbnail,
       )
     }
     composable(MainDestination.PLAYLISTS.route) {

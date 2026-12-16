@@ -9,6 +9,7 @@ import androidx.room.TypeConverters
 @Database(
   entities = [
     MediaItemEntity::class,
+    MediaFolderEntity::class,
     PlaylistEntity::class,
     PlaylistEntryEntity::class,
     QueueEntryEntity::class,
@@ -24,6 +25,8 @@ abstract class LiloDatabase : RoomDatabase() {
 
   abstract fun mediaItemDao(): MediaItemDao
 
+  abstract fun mediaFolderDao(): MediaFolderDao
+
   abstract fun playlistDao(): PlaylistDao
 
   abstract fun playbackStateDao(): PlaybackStateDao
@@ -34,7 +37,7 @@ abstract class LiloDatabase : RoomDatabase() {
 
   companion object {
     const val DATABASE_NAME = "lilo_studio.db"
-    const val DATABASE_VERSION = 1
+    const val DATABASE_VERSION = 2
 
     fun create(context: Context): LiloDatabase =
       Room.databaseBuilder(

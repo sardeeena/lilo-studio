@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -312,6 +314,69 @@ fun MiniPlayerBar(
   }
 }
 
+@Composable
+fun MediaThumbnailBox(
+  thumbnailPath: String?,
+  mediaType: com.example.data.local.db.MediaType,
+  loadThumbnail: suspend (String) -> androidx.compose.ui.graphics.ImageBitmap?,
+  modifier: Modifier = Modifier,
+) {
+  val bitmapState =
+    androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+      initialValue = null,
+      key1 = thumbnailPath,
+    ) {
+      value = if (thumbnailPath != null) loadThumbnail(thumbnailPath) else null
+    }
+  val bitmap = bitmapState.value
+
+  Surface(
+    modifier = modifier.size(width = 64.dp, height = 48.dp),
+    shape = RoundedCornerShape(10.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    border =
+      androidx.compose.foundation.BorderStroke(
+        width = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant,
+      ),
+  ) {
+    if (bitmap != null) {
+      Image(
+        bitmap = bitmap,
+        contentDescription = "${mediaType.label} thumbnail",
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    } else {
+      Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+          Modifier.background(
+            Brush.linearGradient(
+              colors =
+                listOf(
+                  MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                  MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+            )
+          ),
+      ) {
+        Icon(
+          imageVector =
+            if (mediaType == com.example.data.local.db.MediaType.AUDIO) {
+              androidx.compose.material.icons.Icons.Filled.AudioFile
+            } else {
+              androidx.compose.material.icons.Icons.Outlined.Movie
+            },
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(22.dp),
+        )
+      }
+    }
+  }
+}
+
 fun formatDuration(durationMs: Long): String {
   if (durationMs <= 0L) return "00:00"
   val totalSeconds = durationMs / 1000L
@@ -322,5 +387,18 @@ fun formatDuration(durationMs: Long): String {
     String.format("%d:%02d:%02d", hours, minutes, seconds)
   } else {
     String.format("%02d:%02d", minutes, seconds)
+  }
+}
+
+fun formatFileSize(bytes: Long): String {
+  if (bytes <= 0L) return "0 B"
+  val kb = bytes / 1024.0
+  val mb = kb / 1024.0
+  val gb = mb / 1024.0
+  return when {
+    gb >= 1.0 -> String.format("%.2f GB", gb)
+    mb >= 1.0 -> String.format("%.1f MB", mb)
+    kb >= 1.0 -> String.format("%.0f KB", kb)
+    else -> "$bytes B"
   }
 }

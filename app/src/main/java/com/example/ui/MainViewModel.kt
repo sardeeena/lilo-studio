@@ -1,5 +1,7 @@
 package com.example.ui
 
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -8,12 +10,15 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.local.db.FavoriteWithMedia
 import com.example.data.local.db.HistoryWithMedia
 import com.example.data.local.db.LibraryMediaFilter
+import com.example.data.local.db.LibrarySortOption
+import com.example.data.local.db.MediaFolderEntity
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
 import com.example.data.local.db.PlaybackStateEntity
 import com.example.data.local.db.PlaylistSummary
 import com.example.data.local.db.QueueEntryWithMedia
 import com.example.data.local.db.RepeatMode
+import com.example.data.media.ScanProgress
 import com.example.data.preferences.ThemeMode
 import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
@@ -33,10 +38,18 @@ import kotlinx.coroutines.launch
 data class MainUiState(
   val preferences: UserPreferences = UserPreferences(),
   val mediaItems: List<MediaItemEntity> = emptyList(),
+  val filteredMediaItems: List<MediaItemEntity> = emptyList(),
+  val folders: List<MediaFolderEntity> = emptyList(),
   val libraryFilter: LibraryMediaFilter = LibraryMediaFilter.ALL,
+  val libraryQuery: String = "",
+  val librarySort: LibrarySortOption = LibrarySortOption.DATE_ADDED,
+  val sortAscending: Boolean = false,
+  val scanProgress: ScanProgress = ScanProgress(),
+  val isLibraryLoading: Boolean = true,
   val recentlyAdded: List<MediaItemEntity> = emptyList(),
   val playlists: List<PlaylistSummary> = emptyList(),
   val favorites: List<FavoriteWithMedia> = emptyList(),
+  val favoriteMediaIds: Set<Long> = emptySet(),
   val history: List<HistoryWithMedia> = emptyList(),
   val continueWatching: List<HistoryWithMedia> = emptyList(),
   val recentlyPlayed: List<HistoryWithMedia> = emptyList(),
@@ -44,14 +57,6 @@ data class MainUiState(
   val playbackState: PlaybackStateEntity = PlaybackStateEntity(),
   val isPlaying: Boolean = false,
 ) {
-  val filteredMediaItems: List<MediaItemEntity>
-    get() =
-      when (libraryFilter) {
-        LibraryMediaFilter.ALL -> mediaItems
-        LibraryMediaFilter.AUDIO -> mediaItems.filter { it.mediaType == MediaType.AUDIO }
-        LibraryMediaFilter.VIDEO -> mediaItems.filter { it.mediaType == MediaType.VIDEO }
-      }
-
   val audioCount: Int
     get() = mediaItems.count { it.mediaType == MediaType.AUDIO }
 
@@ -77,16 +82,29 @@ class MainViewModel(
 ) : ViewModel() {
 
   private val libraryFilterState = MutableStateFlow(LibraryMediaFilter.ALL)
+  private val libraryQueryState = MutableStateFlow("")
+  private val librarySortState = MutableStateFlow(LibrarySortOption.DATE_ADDED)
+  private val sortAscendingState = MutableStateFlow(false)
+
+  private val libraryControlsFlow =
+    combine(
+      libraryFilterState,
+      libraryQueryState,
+      librarySortState,
+      sortAscendingState,
+    ) { filter, query, sort, ascending ->
+      LibraryControls(filter, query, sort, ascending)
+    }
 
   private val libraryCoreFlow =
     combine(
       libraryRepository.allMedia,
       libraryRepository.recentlyAdded,
+      libraryRepository.folders,
       playlistRepository.playlistSummaries,
       libraryRepository.favorites,
-      libraryFilterState,
-    ) { media, recent, playlists, favorites, filter ->
-      LibraryCoreBundle(media, recent, playlists, favorites, filter)
+    ) { media, recent, folders, playlists, favorites ->
+      LibraryCoreBundle(media, recent, folders, playlists, favorites)
     }
 
   private val historyBundleFlow =
@@ -116,20 +134,34 @@ class MainViewModel(
       )
     }
 
+  private val scanProgressFlow =
+    libraryRepository.scanProgress ?: MutableStateFlow(ScanProgress())
+
   val uiState: StateFlow<MainUiState> =
     combine(
       preferencesRepository.userPreferences,
       libraryCoreFlow,
+      libraryControlsFlow,
       historyBundleFlow,
-      playbackBundleFlow,
-    ) { prefs, lib, hist, playback ->
+      combine(playbackBundleFlow, scanProgressFlow) { playback, scan -> playback to scan },
+    ) { prefs, lib, controls, hist, playbackAndScan ->
+      val (playback, scan) = playbackAndScan
+      val filtered = applyFilterAndSort(lib.mediaItems, controls)
       MainUiState(
         preferences = prefs,
         mediaItems = lib.mediaItems,
-        libraryFilter = lib.filter,
+        filteredMediaItems = filtered,
+        folders = lib.folders,
+        libraryFilter = controls.filter,
+        libraryQuery = controls.query,
+        librarySort = controls.sort,
+        sortAscending = controls.ascending,
+        scanProgress = scan,
+        isLibraryLoading = false,
         recentlyAdded = lib.recentlyAdded,
         playlists = lib.playlists,
         favorites = lib.favorites,
+        favoriteMediaIds = lib.favorites.mapTo(HashSet()) { it.media.id },
         history = hist.history,
         continueWatching = hist.continueWatching,
         recentlyPlayed = hist.recentlyPlayed,
@@ -144,9 +176,90 @@ class MainViewModel(
         initialValue = MainUiState(),
       )
 
+  private fun applyFilterAndSort(
+    items: List<MediaItemEntity>,
+    controls: LibraryControls,
+  ): List<MediaItemEntity> {
+    val q = controls.query.trim()
+    val filtered =
+      items.filter { item ->
+        val matchesType =
+          when (controls.filter) {
+            LibraryMediaFilter.ALL -> true
+            LibraryMediaFilter.AUDIO -> item.mediaType == MediaType.AUDIO
+            LibraryMediaFilter.VIDEO -> item.mediaType == MediaType.VIDEO
+          }
+        val matchesQuery =
+          q.isEmpty() ||
+            item.displayName.contains(q, ignoreCase = true) ||
+            item.trackTitle?.contains(q, ignoreCase = true) == true ||
+            item.artist?.contains(q, ignoreCase = true) == true ||
+            item.album?.contains(q, ignoreCase = true) == true
+        matchesType && matchesQuery
+      }
+
+    val comparator =
+      when (controls.sort) {
+        LibrarySortOption.NAME ->
+          compareBy<MediaItemEntity> {
+            (it.trackTitle?.takeIf { t -> t.isNotBlank() } ?: it.displayName).lowercase()
+          }
+        LibrarySortOption.DATE_ADDED -> compareBy { it.dateAdded }
+        LibrarySortOption.DURATION -> compareBy { it.duration }
+        LibrarySortOption.SIZE -> compareBy { it.size }
+      }
+
+    return if (controls.ascending) {
+      filtered.sortedWith(comparator)
+    } else {
+      filtered.sortedWith(comparator.reversed())
+    }
+  }
+
   fun setLibraryFilter(filter: LibraryMediaFilter) {
     libraryFilterState.value = filter
   }
+
+  fun setLibrarySearchQuery(query: String) {
+    libraryQueryState.value = query
+  }
+
+  fun setLibrarySort(sort: LibrarySortOption) {
+    if (librarySortState.value == sort) {
+      sortAscendingState.value = !sortAscendingState.value
+    } else {
+      librarySortState.value = sort
+      sortAscendingState.value = sort == LibrarySortOption.NAME
+    }
+  }
+
+  fun importFolder(treeUri: Uri) {
+    libraryRepository.launchFolderImport(viewModelScope, treeUri)
+  }
+
+  fun importDocuments(uris: List<Uri>) {
+    libraryRepository.launchDocumentsImport(viewModelScope, uris)
+  }
+
+  fun rescanLibrary() {
+    libraryRepository.launchRescanAll(viewModelScope)
+  }
+
+  fun cancelScan() {
+    libraryRepository.cancelScan()
+  }
+
+  fun removeFolderReference(folderId: Long) {
+    viewModelScope.launch { libraryRepository.removeFolderReference(folderId) }
+  }
+
+  fun toggleFavorite(mediaId: Long) {
+    val isCurrentlyFav = uiState.value.favoriteMediaIds.contains(mediaId)
+    viewModelScope.launch { libraryRepository.toggleFavorite(mediaId, isCurrentlyFav) }
+  }
+
+  suspend fun loadThumbnail(path: String): ImageBitmap? =
+    libraryRepository.loadThumbnailBitmap(path)
 
   fun setThemeMode(mode: ThemeMode) {
     viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
@@ -200,12 +313,19 @@ class MainViewModel(
     playbackController.skipPrevious()
   }
 
+  private data class LibraryControls(
+    val filter: LibraryMediaFilter,
+    val query: String,
+    val sort: LibrarySortOption,
+    val ascending: Boolean,
+  )
+
   private data class LibraryCoreBundle(
     val mediaItems: List<MediaItemEntity>,
     val recentlyAdded: List<MediaItemEntity>,
+    val folders: List<MediaFolderEntity>,
     val playlists: List<PlaylistSummary>,
     val favorites: List<FavoriteWithMedia>,
-    val filter: LibraryMediaFilter,
   )
 
   private data class HistoryBundle(

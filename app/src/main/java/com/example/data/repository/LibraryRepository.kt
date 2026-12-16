@@ -1,29 +1,44 @@
 package com.example.data.repository
 
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
 import com.example.data.local.db.FavoriteDao
 import com.example.data.local.db.FavoriteEntity
 import com.example.data.local.db.FavoriteWithMedia
 import com.example.data.local.db.HistoryDao
 import com.example.data.local.db.HistoryWithMedia
 import com.example.data.local.db.LibraryMediaFilter
+import com.example.data.local.db.MediaFolderDao
+import com.example.data.local.db.MediaFolderEntity
 import com.example.data.local.db.MediaItemDao
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
+import com.example.data.media.MediaLibraryScanner
+import com.example.data.media.ScanProgress
+import com.example.data.media.ThumbnailGenerator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 class LibraryRepository(
   private val mediaItemDao: MediaItemDao,
+  private val mediaFolderDao: MediaFolderDao,
   private val favoriteDao: FavoriteDao,
   private val historyDao: HistoryDao,
+  private val scanner: MediaLibraryScanner? = null,
+  private val thumbnailGenerator: ThumbnailGenerator? = null,
 ) {
   val allMedia: Flow<List<MediaItemEntity>> = mediaItemDao.observeAllMedia()
   val audioMedia: Flow<List<MediaItemEntity>> = mediaItemDao.observeAudioOnly()
   val videoMedia: Flow<List<MediaItemEntity>> = mediaItemDao.observeVideoOnly()
   val recentlyAdded: Flow<List<MediaItemEntity>> = mediaItemDao.observeRecentlyAdded()
+  val folders: Flow<List<MediaFolderEntity>> = mediaFolderDao.observeAllFolders()
   val favorites: Flow<List<FavoriteWithMedia>> = favoriteDao.observeFavorites()
   val history: Flow<List<HistoryWithMedia>> = historyDao.observeHistory()
   val continueWatching: Flow<List<HistoryWithMedia>> = historyDao.observeContinueWatching()
   val recentlyPlayed: Flow<List<HistoryWithMedia>> = historyDao.observeRecentlyPlayed()
+
+  val scanProgress: StateFlow<ScanProgress>? = scanner?.scanProgress
 
   fun observeMedia(filter: LibraryMediaFilter): Flow<List<MediaItemEntity>> =
     when (filter) {
@@ -32,7 +47,10 @@ class LibraryRepository(
       LibraryMediaFilter.VIDEO -> videoMedia
     }
 
-  fun searchMedia(query: String, filter: LibraryMediaFilter = LibraryMediaFilter.ALL): Flow<List<MediaItemEntity>> {
+  fun searchMedia(
+    query: String,
+    filter: LibraryMediaFilter = LibraryMediaFilter.ALL,
+  ): Flow<List<MediaItemEntity>> {
     val trimmed = query.trim()
     if (trimmed.isEmpty()) return observeMedia(filter)
     return when (filter) {
@@ -41,6 +59,31 @@ class LibraryRepository(
       LibraryMediaFilter.VIDEO -> mediaItemDao.searchMediaByType(trimmed, MediaType.VIDEO)
     }
   }
+
+  fun launchFolderImport(scope: CoroutineScope, treeUri: Uri) {
+    scanner?.launchFolderImport(scope, treeUri)
+  }
+
+  fun launchDocumentsImport(scope: CoroutineScope, uris: List<Uri>) {
+    if (uris.isNotEmpty()) {
+      scanner?.launchDocumentsImport(scope, uris)
+    }
+  }
+
+  fun launchRescanAll(scope: CoroutineScope) {
+    scanner?.launchRescanAll(scope)
+  }
+
+  fun cancelScan() {
+    scanner?.cancelScan()
+  }
+
+  suspend fun removeFolderReference(folderId: Long) {
+    mediaFolderDao.deleteById(folderId)
+  }
+
+  suspend fun loadThumbnailBitmap(path: String): ImageBitmap? =
+    thumbnailGenerator?.loadThumbnailBitmap(path)
 
   suspend fun getById(mediaId: Long): MediaItemEntity? = mediaItemDao.getById(mediaId)
 

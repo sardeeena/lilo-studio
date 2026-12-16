@@ -1,10 +1,13 @@
 package com.example.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.example.MainActivity
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +22,7 @@ class MainNavigationUiTest {
   @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
   @Test
-  fun `navigates across all six main destinations, filters library media types, and updates settings`() {
+  fun `navigates across all six main destinations, exercises library controls, and updates settings`() {
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("screen_home").assertIsDisplayed()
     composeRule.onNodeWithText("Lilo Studio").assertIsDisplayed()
@@ -27,15 +30,28 @@ class MainNavigationUiTest {
     composeRule.onNodeWithTag("nav_tab_library").performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("screen_library").assertIsDisplayed()
+    composeRule.onNodeWithTag("library_add_folder_btn").assertIsDisplayed().assertIsEnabled()
+    composeRule.onNodeWithTag("library_add_files_btn").assertIsDisplayed().assertIsEnabled()
+
     composeRule.onNodeWithTag("library_filter_audio").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("No Audio Files Indexed Yet").assertIsDisplayed()
+    composeRule.onNodeWithText("No Audio Files Indexed Yet").performScrollTo().assertIsDisplayed()
+
     composeRule.onNodeWithTag("library_filter_video").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("No Video Files Indexed Yet").assertIsDisplayed()
+    composeRule.onNodeWithText("No Video Files Indexed Yet").performScrollTo().assertIsDisplayed()
+
     composeRule.onNodeWithTag("library_filter_all").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("No Local Media Indexed Yet").assertIsDisplayed()
+    composeRule.onNodeWithText("No Local Media Indexed Yet").performScrollTo().assertIsDisplayed()
+
+    composeRule.onNodeWithTag("library_sort_name").performScrollTo().performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("library_search_input").performScrollTo().performTextInput("concert")
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("No Matching Media Found").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("library_search_clear_btn").performScrollTo().performClick()
+    composeRule.waitForIdle()
 
     composeRule.onNodeWithTag("nav_tab_playlists").performClick()
     composeRule.waitForIdle()

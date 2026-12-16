@@ -62,17 +62,85 @@ interface MediaItemDao {
   @Query("SELECT * FROM media_items WHERE content_uri = :contentUri")
   suspend fun getByContentUri(contentUri: String): MediaItemEntity?
 
+  @Query("SELECT * FROM media_items WHERE source_tree_uri = :treeUri")
+  suspend fun getBySourceTreeUri(treeUri: String): List<MediaItemEntity>
+
+  @Query("SELECT * FROM media_items WHERE source_tree_uri IS NULL")
+  suspend fun getStandaloneMedia(): List<MediaItemEntity>
+
   @Insert(onConflict = OnConflictStrategy.IGNORE)
   suspend fun insertIgnore(item: MediaItemEntity): Long
 
   @Update
   suspend fun update(item: MediaItemEntity)
 
+  @Transaction
+  suspend fun upsertPreservingIdentity(item: MediaItemEntity): Long {
+    val existing = getByContentUri(item.contentUri)
+    return if (existing == null) {
+      insertIgnore(item)
+    } else {
+      update(
+        item.copy(
+          id = existing.id,
+          dateAdded = existing.dateAdded,
+          thumbnailPath = item.thumbnailPath ?: existing.thumbnailPath,
+        )
+      )
+      existing.id
+    }
+  }
+
   @Query("UPDATE media_items SET availability_status = :status WHERE id = :mediaId")
   suspend fun updateAvailability(mediaId: Long, status: MediaAvailability)
 
+  @Query("UPDATE media_items SET availability_status = :status WHERE source_tree_uri = :treeUri")
+  suspend fun updateAvailabilityForFolder(treeUri: String, status: MediaAvailability)
+
+  @Query("UPDATE media_items SET thumbnail_path = :thumbnailPath WHERE id = :mediaId")
+  suspend fun updateThumbnailPath(mediaId: Long, thumbnailPath: String?)
+
   @Query("DELETE FROM media_items WHERE id = :mediaId")
   suspend fun deleteById(mediaId: Long)
+}
+
+@Dao
+interface MediaFolderDao {
+
+  @Query("SELECT * FROM media_folders ORDER BY added_at DESC")
+  fun observeAllFolders(): Flow<List<MediaFolderEntity>>
+
+  @Query("SELECT * FROM media_folders ORDER BY added_at DESC")
+  suspend fun getAllFoldersSync(): List<MediaFolderEntity>
+
+  @Query("SELECT * FROM media_folders WHERE id = :folderId")
+  suspend fun getById(folderId: Long): MediaFolderEntity?
+
+  @Query("SELECT * FROM media_folders WHERE tree_uri = :treeUri")
+  suspend fun getByTreeUri(treeUri: String): MediaFolderEntity?
+
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertIgnore(folder: MediaFolderEntity): Long
+
+  @Update
+  suspend fun update(folder: MediaFolderEntity)
+
+  @Transaction
+  suspend fun upsertFolder(folder: MediaFolderEntity): Long {
+    val existing = getByTreeUri(folder.treeUri)
+    return if (existing == null) {
+      insertIgnore(folder)
+    } else {
+      update(folder.copy(id = existing.id, addedAt = existing.addedAt))
+      existing.id
+    }
+  }
+
+  @Query("UPDATE media_folders SET status = :status, last_scanned_at = :scannedAt WHERE id = :folderId")
+  suspend fun updateStatus(folderId: Long, status: MediaAvailability, scannedAt: Long)
+
+  @Query("DELETE FROM media_folders WHERE id = :folderId")
+  suspend fun deleteById(folderId: Long)
 }
 
 @Dao

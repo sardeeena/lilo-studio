@@ -1,8 +1,13 @@
 package com.example.data.local.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -12,7 +17,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -20,6 +27,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class LiloDatabaseTest {
+
+  @get:Rule val tempFolder = TemporaryFolder()
 
   private lateinit var context: Context
   private lateinit var database: LiloDatabase
@@ -107,6 +116,37 @@ class LiloDatabaseTest {
   }
 
   @Test
+  fun `upsertPreservingIdentity updates metadata without breaking playlist entries`() = runTest {
+    val mediaDao = database.mediaItemDao()
+    val playlistDao = database.playlistDao()
+
+    val originalId = mediaDao.upsertPreservingIdentity(sampleAudio(duration = 100_000L))
+    val playlistId =
+      playlistDao.insertPlaylist(
+        PlaylistEntity(name = "Preserve Test", createdAt = 1_000L, updatedAt = 1_000L)
+      )
+    playlistDao.appendMediaToPlaylist(playlistId, listOf(originalId), timestamp = 1_000L)
+
+    val updatedId =
+      mediaDao.upsertPreservingIdentity(
+        sampleAudio(duration = 222_000L, artist = "Updated Artist").copy(
+          thumbnailPath = "/tmp/thumb.jpg"
+        )
+      )
+
+    assertEquals(originalId, updatedId)
+    val stored = mediaDao.getById(originalId)
+    assertEquals(222_000L, stored?.duration)
+    assertEquals("Updated Artist", stored?.artist)
+    assertEquals("/tmp/thumb.jpg", stored?.thumbnailPath)
+
+    val entries = playlistDao.observePlaylistEntries(playlistId).first()
+    assertEquals(1, entries.size)
+    assertEquals(originalId, entries.first().media.id)
+    assertEquals(222_000L, entries.first().media.duration)
+  }
+
+  @Test
   fun `mixed audio and video playlist supports duplicates and transactional reordering`() = runTest {
     val mediaDao = database.mediaItemDao()
     val playlistDao = database.playlistDao()
@@ -119,7 +159,6 @@ class LiloDatabaseTest {
         PlaylistEntity(name = "Mixed Studio Set", createdAt = 1_000L, updatedAt = 1_000L)
       )
 
-    // Add [audio, video, audio] to verify mixed types and duplicate entries
     val entryIds =
       playlistDao.appendMediaToPlaylist(playlistId, listOf(audioId, videoId, audioId), timestamp = 3_000L)
     assertEquals(3, entryIds.size)
@@ -131,7 +170,6 @@ class LiloDatabaseTest {
     assertEquals(1, summary.videoCount)
     assertEquals(185_000L + 420_000L + 185_000L, summary.totalDuration)
 
-    // Reorder mixed entries: [entry2 (audio), entry1 (video), entry0 (audio)]
     val reorderedIds = listOf(entryIds[2], entryIds[1], entryIds[0])
     playlistDao.reorderPlaylistEntries(playlistId, reorderedIds, updatedAt = 4_000L)
 
@@ -143,7 +181,6 @@ class LiloDatabaseTest {
     )
     assertEquals(listOf(0, 1, 2), reordered.map { it.entry.position })
 
-    // Remove video entry and verify contiguous re-indexing
     playlistDao.removeEntryAndReindex(playlistId, entryIds[1], updatedAt = 5_000L)
     val remaining = playlistDao.observePlaylistEntries(playlistId).first()
     assertEquals(2, remaining.size)
@@ -238,14 +275,81 @@ class LiloDatabaseTest {
   }
 
   @Test
-  fun `exported Room schema matches live database tables and identity hash`() {
-    val schemaFile =
-      listOf(
-          java.io.File("schemas/com.example.data.local.db.LiloDatabase/1.json"),
-          java.io.File("app/schemas/com.example.data.local.db.LiloDatabase/1.json"),
+  fun `migration 1 to 2 preserves existing media and playlists without data loss`() = runTest {
+    val dbFile = File(tempFolder.newFolder(), "migration_test.db")
+    val v1SchemaFile = findSchemaFile(version = 1)
+    assertNotNull("Expected exported v1 schema 1.json", v1SchemaFile)
+
+    val v1Json = JSONObject(v1SchemaFile!!.readText()).getJSONObject("database")
+    val v1Entities = v1Json.getJSONArray("entities")
+
+    // Create v1 SQLite database using exact exported v1 DDL and seed sample v1 records
+    val rawDb = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+    rawDb.execSQL("PRAGMA foreign_keys=ON;")
+    for (i in 0 until v1Entities.length()) {
+      val entity = v1Entities.getJSONObject(i)
+      val tableName = entity.getString("tableName")
+      val createSql = entity.getString("createSql").replace("\${TABLE_NAME}", tableName)
+      rawDb.execSQL(createSql)
+      val indices = entity.optJSONArray("indices")
+      if (indices != null) {
+        for (j in 0 until indices.length()) {
+          val indexSql =
+            indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", tableName)
+          rawDb.execSQL(indexSql)
+        }
+      }
+    }
+    rawDb.execSQL(
+      """
+      INSERT INTO media_items (id, content_uri, display_name, media_type, mime_type, duration, size, date_added, last_modified, availability_status, width, height, artist, album, track_title, source_tree_uri)
+      VALUES (7, 'content://audio/v1', 'LegacyTrack.mp3', 'AUDIO', 'audio/mpeg', 90000, 4096, 1000, 1000, 'AVAILABLE', 0, 0, 'Artist', 'Album', 'Legacy', NULL)
+      """.trimIndent()
+    )
+    rawDb.execSQL(
+      "INSERT INTO playlists (id, name, created_at, updated_at, repeat_mode, shuffle_preference) VALUES (3, 'Legacy Playlist', 1000, 1000, 'OFF', 0)"
+    )
+    rawDb.execSQL(
+      "INSERT INTO playlist_entries (id, playlist_id, media_id, position, added_at) VALUES (11, 3, 7, 0, 1000)"
+    )
+    rawDb.version = 1
+    rawDb.close()
+
+    // Open through Room v2 with MIGRATION_1_2
+    val migratedDb =
+      Room.databaseBuilder(context, LiloDatabase::class.java, dbFile.absolutePath)
+        .allowMainThreadQueries()
+        .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
+        .build()
+
+    try {
+      val migratedItem = migratedDb.mediaItemDao().getById(7L)
+      assertNotNull(migratedItem)
+      assertEquals("LegacyTrack.mp3", migratedItem?.displayName)
+      assertNull(migratedItem?.thumbnailPath)
+
+      val entries = migratedDb.playlistDao().observePlaylistEntries(3L).first()
+      assertEquals(1, entries.size)
+      assertEquals(7L, entries.first().media.id)
+
+      val folderId =
+        migratedDb.mediaFolderDao().upsertFolder(
+          MediaFolderEntity(
+            treeUri = "content://tree/music",
+            displayName = "Music",
+            addedAt = 2_000L,
+          )
         )
-        .firstOrNull { it.exists() }
-    assertNotNull("Expected exported Room schema 1.json to exist", schemaFile)
+      assertTrue(folderId > 0L)
+    } finally {
+      migratedDb.close()
+    }
+  }
+
+  @Test
+  fun `exported Room schema v2 matches live database tables and identity hash`() {
+    val schemaFile = findSchemaFile(version = 2)
+    assertNotNull("Expected exported Room schema 2.json to exist", schemaFile)
 
     val schemaJson = schemaFile!!.readText()
     val root = JSONObject(schemaJson)
@@ -262,6 +366,7 @@ class LiloDatabaseTest {
     assertEquals(
       setOf(
         "media_items",
+        "media_folders",
         "playlists",
         "playlist_entries",
         "queue_entries",
@@ -288,4 +393,11 @@ class LiloDatabaseTest {
     hashCursor.close()
     assertEquals(exportedIdentityHash, liveIdentityHash)
   }
+
+  private fun findSchemaFile(version: Int): File? =
+    listOf(
+        File("schemas/com.example.data.local.db.LiloDatabase/$version.json"),
+        File("app/schemas/com.example.data.local.db.LiloDatabase/$version.json"),
+      )
+      .firstOrNull { it.exists() }
 }

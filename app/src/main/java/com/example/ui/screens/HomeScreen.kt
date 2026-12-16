@@ -39,15 +39,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
 import com.example.ui.MainUiState
 import com.example.ui.components.LiloStudioTopHeader
+import com.example.ui.components.MediaThumbnailBox
 import com.example.ui.components.StudioEmptyState
 import com.example.ui.components.formatDuration
 import com.example.ui.navigation.MainDestination
@@ -57,6 +60,7 @@ import com.example.ui.navigation.MainDestination
 fun HomeScreen(
   uiState: MainUiState,
   onNavigate: (MainDestination) -> Unit,
+  onLoadThumbnail: suspend (String) -> ImageBitmap? = { null },
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier.fillMaxSize().testTag("screen_home")) {
@@ -112,29 +116,34 @@ fun HomeScreen(
               Spacer(modifier = Modifier.height(6.dp))
               Text(
                 text =
-                  "All audio and video stays on your device. Build precision-ordered mixed playlists, preserve original files, and control playback on your terms.",
+                  "All audio and video stays on your device. Import folders safely via Storage Access Framework and organize mixed playlists without altering original files.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               Spacer(modifier = Modifier.height(16.dp))
               Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
               ) {
                 StatPill(
-                  label = "Media",
+                  label = "Total",
                   value = uiState.mediaItems.size.toString(),
-                  modifier = Modifier.weight(1f),
+                  modifier = Modifier.weight(1f).testTag("home_stat_total"),
+                )
+                StatPill(
+                  label = "Audio",
+                  value = uiState.audioCount.toString(),
+                  modifier = Modifier.weight(1f).testTag("home_stat_audio"),
+                )
+                StatPill(
+                  label = "Video",
+                  value = uiState.videoCount.toString(),
+                  modifier = Modifier.weight(1f).testTag("home_stat_video"),
                 )
                 StatPill(
                   label = "Playlists",
                   value = uiState.playlists.size.toString(),
-                  modifier = Modifier.weight(1f),
-                )
-                StatPill(
-                  label = "Favorites",
-                  value = uiState.favorites.size.toString(),
-                  modifier = Modifier.weight(1f),
+                  modifier = Modifier.weight(1f).testTag("home_stat_playlists"),
                 )
               }
               Spacer(modifier = Modifier.height(14.dp))
@@ -143,7 +152,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 QuickNavChip(
-                  label = "Open Library",
+                  label = "Import Media",
                   icon = Icons.Filled.VideoLibrary,
                   testTag = "home_chip_library",
                   onClick = { onNavigate(MainDestination.LIBRARY) },
@@ -159,6 +168,38 @@ fun HomeScreen(
                   icon = Icons.Filled.Settings,
                   testTag = "home_chip_settings",
                   onClick = { onNavigate(MainDestination.SETTINGS) },
+                )
+              }
+            }
+          }
+        }
+      }
+
+      item {
+        HomeSectionHeader(
+          title = "Recently Added",
+          icon = Icons.Outlined.LibraryMusic,
+          modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
+        )
+      }
+      item {
+        Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
+          if (uiState.recentlyAdded.isEmpty()) {
+            StudioEmptyState(
+              icon = Icons.Filled.VideoLibrary,
+              title = "Your Local Library Is Empty",
+              description =
+                "Open Library to select local folders or audio and video files from your device.",
+              actionLabel = "Add Media in Library",
+              actionTestTag = "home_empty_library_btn",
+              onAction = { onNavigate(MainDestination.LIBRARY) },
+            )
+          } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+              items(uiState.recentlyAdded, key = { it.id }) { item ->
+                HomeMediaThumbnailCard(
+                  item = item,
+                  onLoadThumbnail = onLoadThumbnail,
                 )
               }
             }
@@ -242,39 +283,6 @@ fun HomeScreen(
 
       item {
         HomeSectionHeader(
-          title = "Recently Added",
-          icon = Icons.Outlined.LibraryMusic,
-          modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-        )
-      }
-      item {
-        Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
-          if (uiState.recentlyAdded.isEmpty()) {
-            StudioEmptyState(
-              icon = Icons.Filled.VideoLibrary,
-              title = "Your Local Library Is Empty",
-              description =
-                "Browse the Library or Settings while your local audio & video folder scanner and playlist studio come online.",
-              actionLabel = "Inspect Library",
-              actionTestTag = "home_empty_library_btn",
-              onAction = { onNavigate(MainDestination.LIBRARY) },
-            )
-          } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-              items(uiState.recentlyAdded, key = { it.id }) { item ->
-                val typeTag = if (item.mediaType == MediaType.AUDIO) "Audio" else "Video"
-                HomeMediaCard(
-                  title = item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName,
-                  meta = "$typeTag · ${formatDuration(item.duration)}",
-                )
-              }
-            }
-          }
-        }
-      }
-
-      item {
-        HomeSectionHeader(
           title = "My Playlists",
           icon = Icons.AutoMirrored.Filled.QueueMusic,
           modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
@@ -330,6 +338,55 @@ fun HomeScreen(
 }
 
 @Composable
+private fun HomeMediaThumbnailCard(
+  item: MediaItemEntity,
+  onLoadThumbnail: suspend (String) -> ImageBitmap?,
+) {
+  val title = item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName
+  val typeTag = if (item.mediaType == MediaType.AUDIO) "Audio" else "Video"
+  Surface(
+    modifier =
+      Modifier.widthIn(min = 196.dp, max = 230.dp)
+        .clip(RoundedCornerShape(14.dp))
+        .border(
+          width = 1.dp,
+          color = MaterialTheme.colorScheme.outlineVariant,
+          shape = RoundedCornerShape(14.dp),
+        ),
+    color = MaterialTheme.colorScheme.surfaceContainer,
+  ) {
+    Row(
+      modifier = Modifier.padding(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      MediaThumbnailBox(
+        thumbnailPath = item.thumbnailPath,
+        mediaType = item.mediaType,
+        loadThumbnail = onLoadThumbnail,
+      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+          text = "$typeTag · ${formatDuration(item.duration)}",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.primary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  }
+}
+
+@Composable
 private fun StatPill(label: String, value: String, modifier: Modifier = Modifier) {
   Surface(
     modifier = modifier,
@@ -341,7 +398,7 @@ private fun StatPill(label: String, value: String, modifier: Modifier = Modifier
         color = MaterialTheme.colorScheme.outlineVariant,
       ),
   ) {
-    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
       Text(
         text = value,
         style = MaterialTheme.typography.titleLarge,

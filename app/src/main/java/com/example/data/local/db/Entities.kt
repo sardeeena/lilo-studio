@@ -32,6 +32,21 @@ data class MediaItemEntity(
   @ColumnInfo(name = "album") val album: String? = null,
   @ColumnInfo(name = "track_title") val trackTitle: String? = null,
   @ColumnInfo(name = "source_tree_uri") val sourceTreeUri: String? = null,
+  @ColumnInfo(name = "thumbnail_path") val thumbnailPath: String? = null,
+)
+
+@Entity(
+  tableName = "media_folders",
+  indices = [Index(value = ["tree_uri"], unique = true)],
+)
+data class MediaFolderEntity(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+  @ColumnInfo(name = "tree_uri") val treeUri: String,
+  @ColumnInfo(name = "display_name") val displayName: String,
+  @ColumnInfo(name = "added_at") val addedAt: Long,
+  @ColumnInfo(name = "last_scanned_at") val lastScannedAt: Long? = null,
+  @ColumnInfo(name = "status") val status: MediaAvailability = MediaAvailability.AVAILABLE,
+  @ColumnInfo(name = "item_count") val itemCount: Int = 0,
 )
 
 @Entity(

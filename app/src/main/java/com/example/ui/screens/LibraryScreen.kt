@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,56 +11,124 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.outlined.VideoFile
+import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.db.LibraryMediaFilter
+import com.example.data.local.db.LibrarySortOption
+import com.example.data.local.db.MediaAvailability
+import com.example.data.local.db.MediaFolderEntity
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
+import com.example.data.media.ScanProgress
+import com.example.ui.MainUiState
 import com.example.ui.components.LiloStudioTopHeader
+import com.example.ui.components.MediaThumbnailBox
 import com.example.ui.components.StudioEmptyState
 import com.example.ui.components.formatDuration
+import com.example.ui.components.formatFileSize
+import java.text.DateFormat
+import java.util.Date
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
-  mediaItems: List<MediaItemEntity>,
-  totalMediaCount: Int,
-  audioCount: Int,
-  videoCount: Int,
-  selectedFilter: LibraryMediaFilter,
+  uiState: MainUiState,
   onFilterSelected: (LibraryMediaFilter) -> Unit,
+  onSearchQueryChange: (String) -> Unit,
+  onSortSelected: (LibrarySortOption) -> Unit,
+  onImportFolder: (Uri) -> Unit,
+  onImportDocuments: (List<Uri>) -> Unit,
+  onRescan: () -> Unit,
+  onCancelScan: () -> Unit,
+  onRemoveFolder: (Long) -> Unit,
+  onToggleFavorite: (Long) -> Unit,
+  onLoadThumbnail: suspend (String) -> ImageBitmap?,
   modifier: Modifier = Modifier,
 ) {
+  val folderPickerLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+      if (uri != null) {
+        onImportFolder(uri)
+      }
+    }
+
+  val filesPickerLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+      if (uris.isNotEmpty()) {
+        onImportDocuments(uris)
+      }
+    }
+
+  val reconnectDocumentLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) {
+        onImportDocuments(listOf(uri))
+      }
+    }
+
+  var inspectedItem by remember { mutableStateOf<MediaItemEntity?>(null) }
+
   Column(modifier = modifier.fillMaxSize().testTag("screen_library")) {
     LiloStudioTopHeader(
       title = "Library",
-      subtitle = "$totalMediaCount items ($audioCount audio · $videoCount video)",
+      subtitle =
+        "${uiState.mediaItems.size} items (${uiState.audioCount} audio · ${uiState.videoCount} video)",
     )
 
     LazyColumn(
       modifier = Modifier.fillMaxSize(),
-      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -66,106 +138,612 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            LibraryMediaFilter.entries.forEach { filter ->
-              val count =
-                when (filter) {
-                  LibraryMediaFilter.ALL -> totalMediaCount
-                  LibraryMediaFilter.AUDIO -> audioCount
-                  LibraryMediaFilter.VIDEO -> videoCount
-                }
-              FilterChip(
-                selected = selectedFilter == filter,
-                onClick = { onFilterSelected(filter) },
-                modifier = Modifier.testTag("library_filter_${filter.name.lowercase()}"),
-                label = { Text("${filter.label} ($count)") },
-                colors =
-                  FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                  ),
+            Button(
+              onClick = { folderPickerLauncher.launch(null) },
+              enabled = !uiState.scanProgress.isScanning,
+              modifier = Modifier.testTag("library_add_folder_btn"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.CreateNewFolder,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
               )
+              Spacer(modifier = Modifier.size(6.dp))
+              Text("Add Folder")
+            }
+            FilledTonalButton(
+              onClick = { filesPickerLauncher.launch(arrayOf("audio/*", "video/*")) },
+              enabled = !uiState.scanProgress.isScanning,
+              modifier = Modifier.testTag("library_add_files_btn"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.NoteAdd,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.size(6.dp))
+              Text("Add Files")
+            }
+            if (uiState.folders.isNotEmpty() || uiState.mediaItems.isNotEmpty()) {
+              OutlinedButton(
+                onClick = onRescan,
+                enabled = !uiState.scanProgress.isScanning,
+                modifier = Modifier.testTag("library_rescan_btn"),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.Refresh,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("Rescan")
+              }
             }
           }
         }
       }
 
-      if (mediaItems.isEmpty()) {
+      if (uiState.scanProgress.isScanning || uiState.scanProgress.errorMessage != null) {
         item {
           Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
-            val emptyTitle =
-              when (selectedFilter) {
-                LibraryMediaFilter.ALL -> "No Local Media Indexed Yet"
-                LibraryMediaFilter.AUDIO -> "No Audio Files Indexed Yet"
-                LibraryMediaFilter.VIDEO -> "No Video Files Indexed Yet"
-              }
-            StudioEmptyState(
-              icon = Icons.Filled.FolderOpen,
-              title = emptyTitle,
-              description =
-                "Lilo Studio uses Android's Storage Access Framework so original audio and video files remain untouched in their folders. Folder scanning and metadata extraction will be added in Milestone 2.",
+            ScanProgressCard(
+              progress = uiState.scanProgress,
+              onCancel = onCancelScan,
             )
           }
         }
-      } else {
-        items(mediaItems, key = { it.id }) { item ->
+      }
+
+      if (uiState.folders.isNotEmpty()) {
+        item {
           Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
-            Surface(
-              modifier = Modifier.fillMaxWidth(),
-              shape = MaterialTheme.shapes.medium,
-              color = MaterialTheme.colorScheme.surfaceContainer,
-              border =
-                androidx.compose.foundation.BorderStroke(
-                  width = 1.dp,
-                  color = MaterialTheme.colorScheme.outlineVariant,
-                ),
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-              ) {
-                Icon(
-                  imageVector =
-                    if (item.mediaType == MediaType.AUDIO) {
-                      Icons.Filled.AudioFile
-                    } else {
-                      Icons.Outlined.VideoFile
-                    },
-                  contentDescription = item.mediaType.label,
-                  tint = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.size(28.dp),
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(
-                    text = item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                  val detail =
-                    if (item.mediaType == MediaType.AUDIO) {
-                      val artistText = item.artist?.takeIf { it.isNotBlank() } ?: "Unknown Artist"
-                      "Audio · ${formatDuration(item.duration)} · $artistText"
-                    } else {
-                      val dims =
-                        if (item.width > 0 && item.height > 0) " · ${item.width}x${item.height}"
-                        else ""
-                      "Video · ${formatDuration(item.duration)}$dims"
-                    }
-                  Text(
-                    text = detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
+            SavedFoldersCard(
+              folders = uiState.folders,
+              isScanning = uiState.scanProgress.isScanning,
+              onReconnectFolder = { folderPickerLauncher.launch(null) },
+              onRemoveFolder = onRemoveFolder,
+            )
+          }
+        }
+      }
+
+      item {
+        Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
+          OutlinedTextField(
+            value = uiState.libraryQuery,
+            onValueChange = onSearchQueryChange,
+            modifier = Modifier.fillMaxWidth().testTag("library_search_input"),
+            placeholder = { Text("Search title, filename, artist, or album") },
+            singleLine = true,
+            leadingIcon = {
+              Icon(imageVector = Icons.Filled.Search, contentDescription = "Search media")
+            },
+            trailingIcon = {
+              if (uiState.libraryQuery.isNotEmpty()) {
+                IconButton(
+                  onClick = { onSearchQueryChange("") },
+                  modifier = Modifier.testTag("library_search_clear_btn"),
+                ) {
+                  Icon(imageVector = Icons.Filled.Clear, contentDescription = "Clear search")
                 }
+              }
+            },
+          )
+        }
+      }
+
+      item {
+        Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              LibraryMediaFilter.entries.forEach { filter ->
+                val count =
+                  when (filter) {
+                    LibraryMediaFilter.ALL -> uiState.mediaItems.size
+                    LibraryMediaFilter.AUDIO -> uiState.audioCount
+                    LibraryMediaFilter.VIDEO -> uiState.videoCount
+                  }
+                FilterChip(
+                  selected = uiState.libraryFilter == filter,
+                  onClick = { onFilterSelected(filter) },
+                  modifier = Modifier.testTag("library_filter_${filter.name.lowercase()}"),
+                  label = { Text("${filter.label} ($count)") },
+                  colors =
+                    FilterChipDefaults.filterChipColors(
+                      selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                      selectedLabelColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+              }
+            }
+
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              LibrarySortOption.entries.forEach { sortOption ->
+                val selected = uiState.librarySort == sortOption
+                FilterChip(
+                  selected = selected,
+                  onClick = { onSortSelected(sortOption) },
+                  modifier = Modifier.testTag("library_sort_${sortOption.name.lowercase()}"),
+                  label = { Text(sortOption.label) },
+                  trailingIcon =
+                    if (selected) {
+                      {
+                        Icon(
+                          imageVector =
+                            if (uiState.sortAscending) Icons.Filled.ArrowUpward
+                            else Icons.Filled.ArrowDownward,
+                          contentDescription =
+                            if (uiState.sortAscending) "Ascending" else "Descending",
+                          modifier = Modifier.size(16.dp),
+                        )
+                      }
+                    } else null,
+                )
               }
             }
           }
         }
       }
+
+      if (uiState.isLibraryLoading) {
+        item {
+          Box(
+            modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(32.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+          }
+        }
+      } else if (uiState.filteredMediaItems.isEmpty()) {
+        item {
+          Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
+            val isQueryActive = uiState.libraryQuery.isNotBlank()
+            val emptyTitle =
+              when {
+                isQueryActive -> "No Matching Media Found"
+                uiState.libraryFilter == LibraryMediaFilter.ALL -> "No Local Media Indexed Yet"
+                uiState.libraryFilter == LibraryMediaFilter.AUDIO -> "No Audio Files Indexed Yet"
+                else -> "No Video Files Indexed Yet"
+              }
+            val emptyDesc =
+              if (isQueryActive) {
+                "No items match \"${uiState.libraryQuery}\". Try clearing the search filter."
+              } else {
+                "Select local folders or individual audio and video files using Android's Storage Access Framework. Original files stay untouched in their folders."
+              }
+            StudioEmptyState(
+              icon = Icons.Filled.FolderOpen,
+              title = emptyTitle,
+              description = emptyDesc,
+              actionLabel = if (isQueryActive) "Clear Search" else "Select Media Folder",
+              actionTestTag = "library_empty_action_btn",
+              onAction = {
+                if (isQueryActive) {
+                  onSearchQueryChange("")
+                } else {
+                  folderPickerLauncher.launch(null)
+                }
+              },
+            )
+          }
+        }
+      } else {
+        items(uiState.filteredMediaItems, key = { it.id }) { item ->
+          Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
+            MediaLibraryRow(
+              item = item,
+              isFavorite = uiState.favoriteMediaIds.contains(item.id),
+              onToggleFavorite = { onToggleFavorite(item.id) },
+              onLoadThumbnail = onLoadThumbnail,
+              onInspect = { inspectedItem = item },
+            )
+          }
+        }
+      }
     }
+  }
+
+  val activeInspection = inspectedItem
+  if (activeInspection != null) {
+    ModalBottomSheet(
+      onDismissRequest = { inspectedItem = null },
+      containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+      MediaMetadataSheet(
+        item = activeInspection,
+        isFavorite = uiState.favoriteMediaIds.contains(activeInspection.id),
+        onToggleFavorite = { onToggleFavorite(activeInspection.id) },
+        onReconnectDocument = {
+          inspectedItem = null
+          reconnectDocumentLauncher.launch(arrayOf("audio/*", "video/*"))
+        },
+        onReconnectFolder = {
+          inspectedItem = null
+          folderPickerLauncher.launch(null)
+        },
+      )
+    }
+  }
+}
+
+@Composable
+private fun ScanProgressCard(
+  progress: ScanProgress,
+  onCancel: () -> Unit,
+) {
+  val hasError = progress.errorMessage != null
+  Surface(
+    modifier = Modifier.fillMaxWidth().testTag("library_scan_progress_card"),
+    shape = MaterialTheme.shapes.medium,
+    color =
+      if (hasError && !progress.isScanning) {
+        MaterialTheme.colorScheme.errorContainer
+      } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+      },
+    border =
+      androidx.compose.foundation.BorderStroke(
+        width = 1.dp,
+        color =
+          if (hasError && !progress.isScanning) {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+          } else {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+          },
+      ),
+  ) {
+    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.weight(1f),
+        ) {
+          if (hasError && !progress.isScanning) {
+            Icon(
+              imageVector = Icons.Filled.ErrorOutline,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.error,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+          Text(
+            text =
+              if (progress.isScanning) {
+                "Scanning ${progress.currentFolderName ?: "Media"}..."
+              } else {
+                progress.errorMessage ?: "Scan Complete"
+              },
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+        if (progress.isScanning) {
+          TextButton(
+            onClick = onCancel,
+            modifier = Modifier.testTag("library_cancel_scan_btn"),
+          ) {
+            Text("Cancel")
+          }
+        }
+      }
+      if (progress.isScanning) {
+        Spacer(modifier = Modifier.height(6.dp))
+        LinearProgressIndicator(
+          modifier = Modifier.fillMaxWidth(),
+          color = MaterialTheme.colorScheme.primary,
+        )
+        progress.currentItemName?.let { currentName ->
+          Spacer(modifier = Modifier.height(6.dp))
+          Text(
+            text = currentName,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+      Spacer(modifier = Modifier.height(6.dp))
+      Text(
+        text =
+          "Found ${progress.discoveredCount} · Imported ${progress.importedCount} · Updated ${progress.updatedCount} · Skipped ${progress.skippedCount} · Failed ${progress.failedCount}",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+@Composable
+private fun SavedFoldersCard(
+  folders: List<MediaFolderEntity>,
+  isScanning: Boolean,
+  onReconnectFolder: () -> Unit,
+  onRemoveFolder: (Long) -> Unit,
+) {
+  Surface(
+    modifier = Modifier.fillMaxWidth().testTag("library_folders_card"),
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    border =
+      androidx.compose.foundation.BorderStroke(
+        width = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant,
+      ),
+  ) {
+    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+      Text(
+        text = "INDEXED FOLDERS (${folders.size})",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
+      )
+      Spacer(modifier = Modifier.height(8.dp))
+      folders.forEachIndexed { index, folder ->
+        if (index > 0) {
+          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Icon(
+            imageVector =
+              if (folder.status == MediaAvailability.AVAILABLE) Icons.Filled.Folder
+              else Icons.Filled.WarningAmber,
+            contentDescription = null,
+            tint =
+              if (folder.status == MediaAvailability.AVAILABLE) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(20.dp),
+          )
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = folder.displayName,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = "${folder.itemCount} items · ${folder.status.label}",
+              style = MaterialTheme.typography.labelSmall,
+              color =
+                if (folder.status == MediaAvailability.AVAILABLE) {
+                  MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                  MaterialTheme.colorScheme.error
+                },
+            )
+          }
+          if (folder.status != MediaAvailability.AVAILABLE) {
+            TextButton(
+              onClick = onReconnectFolder,
+              enabled = !isScanning,
+            ) {
+              Text("Reconnect")
+            }
+          }
+          IconButton(
+            onClick = { onRemoveFolder(folder.id) },
+            enabled = !isScanning,
+          ) {
+            Icon(
+              imageVector = Icons.Filled.DeleteOutline,
+              contentDescription = "Remove folder reference",
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun MediaLibraryRow(
+  item: MediaItemEntity,
+  isFavorite: Boolean,
+  onToggleFavorite: () -> Unit,
+  onLoadThumbnail: suspend (String) -> ImageBitmap?,
+  onInspect: () -> Unit,
+) {
+  val title = item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName
+  val subtitle =
+    if (item.mediaType == MediaType.AUDIO) {
+      val artistPart = item.artist?.takeIf { it.isNotBlank() } ?: "Unknown Artist"
+      "Audio · ${formatDuration(item.duration)} · $artistPart"
+    } else {
+      val resolutionPart =
+        if (item.width > 0 && item.height > 0) " · ${item.width}x${item.height}" else ""
+      "Video · ${formatDuration(item.duration)}$resolutionPart · ${formatFileSize(item.size)}"
+    }
+
+  Surface(
+    modifier =
+      Modifier.fillMaxWidth()
+        .testTag("library_media_row_${item.id}")
+        .clickable(onClick = onInspect),
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    border =
+      androidx.compose.foundation.BorderStroke(
+        width = 1.dp,
+        color =
+          if (item.availabilityStatus == MediaAvailability.AVAILABLE) {
+            MaterialTheme.colorScheme.outlineVariant
+          } else {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+          },
+      ),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      MediaThumbnailBox(
+        thumbnailPath = item.thumbnailPath,
+        mediaType = item.mediaType,
+        loadThumbnail = onLoadThumbnail,
+      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        if (item.availabilityStatus != MediaAvailability.AVAILABLE) {
+          Spacer(modifier = Modifier.height(4.dp))
+          Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.errorContainer,
+          ) {
+            Text(
+              text = item.availabilityStatus.label,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.error,
+              modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+          }
+        }
+      }
+      IconButton(
+        onClick = onToggleFavorite,
+        modifier = Modifier.testTag("library_favorite_btn_${item.id}"),
+      ) {
+        Icon(
+          imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+          contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+          tint =
+            if (isFavorite) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun MediaMetadataSheet(
+  item: MediaItemEntity,
+  isFavorite: Boolean,
+  onToggleFavorite: () -> Unit,
+  onReconnectDocument: () -> Unit,
+  onReconnectFolder: () -> Unit,
+) {
+  val dateStr = remember(item.dateAdded) {
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+      .format(Date(item.dateAdded))
+  }
+
+  Column(
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+      text = item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName,
+      style = MaterialTheme.typography.titleLarge,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+      text = "${item.mediaType.label} · ${item.availabilityStatus.label}",
+      style = MaterialTheme.typography.labelMedium,
+      color =
+        if (item.availabilityStatus == MediaAvailability.AVAILABLE) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.error,
+    )
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    MetadataRow("File Name", item.displayName)
+    MetadataRow("Duration", formatDuration(item.duration))
+    MetadataRow("Size", formatFileSize(item.size))
+    MetadataRow("MIME Type", item.mimeType ?: "Unknown")
+    if (item.mediaType == MediaType.VIDEO) {
+      MetadataRow(
+        "Resolution",
+        if (item.width > 0 && item.height > 0) "${item.width} × ${item.height}" else "Unknown",
+      )
+    } else {
+      MetadataRow("Artist", item.artist ?: "Unknown")
+      MetadataRow("Album", item.album ?: "Unknown")
+    }
+    MetadataRow("Date Added", dateStr)
+
+    Spacer(modifier = Modifier.height(8.dp))
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      FilledTonalButton(
+        onClick = onToggleFavorite,
+        modifier = Modifier.weight(1f),
+      ) {
+        Icon(
+          imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.size(6.dp))
+        Text(if (isFavorite) "Favorited" else "Add Favorite")
+      }
+      if (item.availabilityStatus == MediaAvailability.PERMISSION_REVOKED ||
+        item.availabilityStatus == MediaAvailability.MISSING
+      ) {
+        Button(
+          onClick =
+            if (item.sourceTreeUri != null) onReconnectFolder else onReconnectDocument,
+          modifier = Modifier.weight(1f),
+        ) {
+          Text("Reconnect")
+        }
+      }
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+  }
+}
+
+@Composable
+private fun MetadataRow(label: String, value: String) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.Top,
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.padding(end = 12.dp),
+    )
+    Text(
+      text = value,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
