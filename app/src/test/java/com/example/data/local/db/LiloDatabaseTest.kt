@@ -288,7 +288,7 @@ class LiloDatabaseTest {
   }
 
   @Test
-  fun `migration 1 through 3 preserves existing media, playlists, and adds folder order`() = runTest {
+  fun `migration 1 through 4 preserves existing media, playlists, and adds nested folder paths`() = runTest {
     val dbFile = File(tempFolder.newFolder(), "migration_test.db")
     val v1SchemaFile = findSchemaFile(version = 1)
     assertNotNull("Expected exported v1 schema 1.json", v1SchemaFile)
@@ -328,7 +328,7 @@ class LiloDatabaseTest {
     rawDb.version = 1
     rawDb.close()
 
-    // Open through Room v3 with the registered 1→2→3 migrations
+    // Open through Room v4 with the registered 1→2→3→4 migrations
     val migratedDb =
       Room.databaseBuilder(context, LiloDatabase::class.java, dbFile.absolutePath)
         .allowMainThreadQueries()
@@ -341,6 +341,7 @@ class LiloDatabaseTest {
       assertEquals("LegacyTrack.mp3", migratedItem?.displayName)
       assertNull(migratedItem?.thumbnailPath)
       assertEquals(0, migratedItem?.folderOrder)
+      assertEquals("", migratedItem?.folderPath)
 
       val entries = migratedDb.playlistDao().observePlaylistEntries(3L).first()
       assertEquals(1, entries.size)
@@ -361,9 +362,9 @@ class LiloDatabaseTest {
   }
 
   @Test
-  fun `exported Room schema v3 includes folder order and live database tables`() {
-    val schemaFile = findSchemaFile(version = 3)
-    assertNotNull("Expected exported Room schema 2.json to exist", schemaFile)
+  fun `exported Room schema v4 includes nested folder paths and live database tables`() {
+    val schemaFile = findSchemaFile(version = 4)
+    assertNotNull("Expected exported Room schema 4.json to exist", schemaFile)
 
     val schemaJson = schemaFile!!.readText()
     val root = JSONObject(schemaJson)
@@ -404,7 +405,7 @@ class LiloDatabaseTest {
       .first { it.getString("tableName") == "media_items" }
     val mediaItemColumns = mediaItemsSchema.getJSONArray("fields")
     assertTrue((0 until mediaItemColumns.length()).any {
-      mediaItemColumns.getJSONObject(it).getString("columnName") == "folder_order"
+      mediaItemColumns.getJSONObject(it).getString("columnName") == "folder_path"
     })
 
     val hashCursor = sqlite.query("SELECT identity_hash FROM room_master_table WHERE id = 42")
