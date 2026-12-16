@@ -826,7 +826,7 @@ private fun FolderContentsSheet(
                   }
                 }
               }
-              .combinedClickable(onClick = { onPlay(item.id) }, onLongClick = { onPlay(item.id) })
+              .combinedClickable(onClick = { onPlay(item.id) }, onLongClick = {})
               .padding(vertical = 10.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
