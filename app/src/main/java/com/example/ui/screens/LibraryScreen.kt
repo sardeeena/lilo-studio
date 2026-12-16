@@ -507,6 +507,10 @@ fun LibraryScreen(
         openedFolder = null
         onPlayMediaNow(mediaId)
       },
+      onAddToPlaylist = { mediaIds ->
+        openedFolder = null
+        addToPlaylistMediaIds = mediaIds
+      },
       onReorder = { orderedIds -> onReorderFolderMedia(folder.id, orderedIds) },
     )
   }
@@ -753,6 +757,7 @@ private fun FolderContentsSheet(
   mediaItems: List<MediaItemEntity>,
   onDismiss: () -> Unit,
   onPlay: (Long) -> Unit,
+  onAddToPlaylist: (List<Long>) -> Unit,
   onReorder: (List<Long>) -> Unit,
 ) {
   var currentPath by remember(folder.id) { mutableStateOf("") }
