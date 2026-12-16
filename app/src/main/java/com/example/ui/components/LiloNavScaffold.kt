@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,7 +69,7 @@ const val ROUTE_PLAYER = "player"
 
 fun playlistDetailRoute(playlistId: Long): String = "playlist_detail/$playlistId"
 
-@UnstableApi
+@OptIn(UnstableApi::class)
 @Composable
 fun LiloStudioRoot(
   uiState: MainUiState,
@@ -289,7 +290,7 @@ fun LiloStudioRoot(
   }
 }
 
-@UnstableApi
+@OptIn(UnstableApi::class)
 @Composable
 private fun LiloNavHost(
   navController: NavHostController,
