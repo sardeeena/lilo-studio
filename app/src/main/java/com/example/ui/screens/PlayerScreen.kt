@@ -31,6 +31,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +63,12 @@ fun PlayerScreen(
   onBack: () -> Unit,
   onOpenQueue: () -> Unit,
 ) {
+  var performanceLock by rememberSaveable { mutableStateOf(false) }
+  val hostView = LocalView.current
+  DisposableEffect(hostView, performanceLock) {
+    hostView.keepScreenOn = performanceLock
+    onDispose { hostView.keepScreenOn = false }
+  }
   val current = uiState.currentQueueItem
   val title =
     current?.media?.trackTitle?.takeIf { it.isNotBlank() }
@@ -75,13 +87,24 @@ fun PlayerScreen(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-      IconButton(onClick = onBack) {
-        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+      if (!performanceLock) {
+        IconButton(onClick = onBack) {
+          Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+        }
+      } else {
+        Spacer(Modifier.size(48.dp))
       }
       Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-      TextButton(onClick = onOpenQueue) {
-        Icon(Icons.Filled.QueueMusic, contentDescription = null)
-        Text("Queue")
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { performanceLock = !performanceLock }) {
+          Text(if (performanceLock) "UNLOCK" else "STAGE LOCK")
+        }
+        if (!performanceLock) {
+          TextButton(onClick = onOpenQueue) {
+            Icon(Icons.Filled.QueueMusic, contentDescription = null)
+            Text("Queue")
+          }
+        }
       }
     }
 
@@ -158,7 +181,7 @@ fun PlayerScreen(
         value = position.toFloat(),
         onValueChange = { viewModel.seekPlayback(it.toLong()) },
         valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-        enabled = current != null && duration > 0L,
+        enabled = current != null && duration > 0L && !performanceLock,
       )
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(formatDuration(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -170,7 +193,7 @@ fun PlayerScreen(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null) {
+        IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock) {
           Icon(
             Icons.Filled.Shuffle,
             contentDescription = "Toggle shuffle",
@@ -200,7 +223,7 @@ fun PlayerScreen(
         IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
           Icon(Icons.Filled.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
         }
-        IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null) {
+        IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock) {
           Icon(
             Icons.Filled.Repeat,
             contentDescription = "Cycle repeat mode",
@@ -210,7 +233,7 @@ fun PlayerScreen(
       }
       Spacer(Modifier.height(12.dp))
       Text(
-        when (uiState.playbackState.repeatMode) {
+        if (performanceLock) "STAGE LOCK ACTIVE · Screen stays awake · Queue and seek controls locked" else when (uiState.playbackState.repeatMode) {
           RepeatMode.OFF -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat off" else "Shuffle off · Repeat off"
           RepeatMode.ONE -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat one" else "Shuffle off · Repeat one"
           RepeatMode.ALL -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat all" else "Shuffle off · Repeat all"
