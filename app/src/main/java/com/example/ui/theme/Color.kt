@@ -35,6 +35,9 @@ val TextSecondaryLight = Color(0xFF5A5F6B)
 val OutlineLight = Color(0xFFD5CFC4)
 val OutlineVariantLight = Color(0xFFE6E1D7)
 
+// Lilo Studio navigation accent
+val StudioMagenta = Color(0xFFDE21C8)
+
 // Semantic Accents
 val StudioAmber = Color(0xFFE5A93B)
 val StudioTeal = Color(0xFF3FB8A8)
