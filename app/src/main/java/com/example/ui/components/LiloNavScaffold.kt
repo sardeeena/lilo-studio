@@ -56,12 +56,14 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.PlaylistDetailScreen
 import com.example.ui.screens.PlaylistsScreen
+import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.QueueScreen
 import com.example.ui.screens.SettingsScreen
 
 const val ROUTE_PLAYLIST_DETAIL_ARG = "playlistId"
 const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{$ROUTE_PLAYLIST_DETAIL_ARG}"
 const val ROUTE_QUEUE = "queue"
+const val ROUTE_PLAYER = "player"
 
 fun playlistDetailRoute(playlistId: Long): String = "playlist_detail/$playlistId"
 
@@ -100,6 +102,12 @@ fun LiloStudioRoot(
 
   val openQueue: () -> Unit = {
     navController.navigate(ROUTE_QUEUE) {
+      launchSingleTop = true
+    }
+  }
+
+  val openPlayer: () -> Unit = {
+    navController.navigate(ROUTE_PLAYER) {
       launchSingleTop = true
     }
   }
@@ -179,6 +187,7 @@ fun LiloStudioRoot(
                 onNavigate = navigateTo,
                 onOpenPlaylist = openPlaylist,
                 onOpenQueue = openQueue,
+                onOpenPlayer = openPlayer,
               )
             }
             if (currentQueueItem != null && currentNavDestination?.route != ROUTE_QUEUE) {
@@ -187,7 +196,7 @@ fun LiloStudioRoot(
                 queueIndex = currentQueueIndex,
                 queueSize = uiState.queue.size,
                 progressFraction = progressFraction,
-                onOpenQueue = openQueue,
+                onOpenQueue = openPlayer,
                 onPrevious = viewModel::skipPreviousInQueue,
                 onNext = viewModel::skipNextInQueue,
                 isPlaying = uiState.isPlaying,
@@ -285,6 +294,7 @@ private fun LiloNavHost(
   onNavigate: (MainDestination) -> Unit,
   onOpenPlaylist: (Long) -> Unit,
   onOpenQueue: () -> Unit,
+  onOpenPlayer: () -> Unit,
 ) {
   NavHost(
     navController = navController,
@@ -376,6 +386,14 @@ private fun LiloNavHost(
         },
         onAddEntriesToQueue = viewModel::appendPlaylistEntriesToQueue,
         onPlayEntriesNext = viewModel::playNextPlaylistEntries,
+      )
+    }
+    composable(ROUTE_PLAYER) {
+      PlayerScreen(
+        uiState = uiState,
+        viewModel = viewModel,
+        onBack = { navController.popBackStack() },
+        onOpenQueue = onOpenQueue,
       )
     }
     composable(ROUTE_QUEUE) {
