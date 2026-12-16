@@ -85,11 +85,15 @@ class LibraryRepository(
   }
 
   suspend fun removeFolderReference(folderId: Long) {
-    val folder = mediaFolderDao.getById(folderId)
-    mediaFolderDao.deleteById(folderId)
-    folder?.treeUri?.let { uri ->
-      documentAccessor?.releasePersistedReadPermission(Uri.parse(uri))
+    val folder = mediaFolderDao.getById(folderId) ?: return
+    database?.withTransaction {
+      mediaItemDao.deleteBySourceTreeUri(folder.treeUri)
+      mediaFolderDao.deleteById(folderId)
+    } ?: run {
+      mediaItemDao.deleteBySourceTreeUri(folder.treeUri)
+      mediaFolderDao.deleteById(folderId)
     }
+    documentAccessor?.releasePersistedReadPermission(Uri.parse(folder.treeUri))
   }
 
   suspend fun clearIndexedLibrary() {
