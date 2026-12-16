@@ -38,6 +38,7 @@ class DragDropListState<T, K>(
     private set
 
   private var draggedLayoutOffset by mutableStateOf<Int?>(null)
+  private var orderAtDragStart: List<T>? = null
   private var translationYState by mutableFloatStateOf(0f)
 
   val isDragging: Boolean
@@ -62,6 +63,7 @@ class DragDropListState<T, K>(
 
   fun startDrag(key: K) {
     val info = findVisibleInfo(key) ?: return
+    orderAtDragStart = displayItems.toList()
     draggedKey = key
     draggedLayoutOffset = info.offset
     translationYState = 0f
@@ -78,11 +80,16 @@ class DragDropListState<T, K>(
     val finalItems = displayItems
     draggedKey = null
     draggedLayoutOffset = null
+    orderAtDragStart = null
     translationYState = 0f
     onCommit(finalItems)
   }
 
   fun cancelDrag() {
+    // A cancelled gesture is not a reorder. Restore the exact local snapshot and
+    // deliberately do not call onCommit, so the UI remains aligned with Room.
+    orderAtDragStart?.let { displayItems = it }
+    orderAtDragStart = null
     draggedKey = null
     draggedLayoutOffset = null
     translationYState = 0f
