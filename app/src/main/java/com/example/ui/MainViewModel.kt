@@ -13,6 +13,7 @@ import com.example.data.local.db.FavoriteWithMedia
 import com.example.data.local.db.HistoryWithMedia
 import com.example.data.local.db.LibraryMediaFilter
 import com.example.data.local.db.LibrarySortOption
+import com.example.data.local.db.MediaAvailability
 import com.example.data.local.db.MediaFolderEntity
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
@@ -452,6 +453,11 @@ class MainViewModel(
   /** Play a library item immediately without requiring the user to prepare a queue. */
   fun playMediaNow(mediaId: Long) {
     viewModelScope.launch {
+      val media = libraryRepository.getById(mediaId) ?: return@launch
+      if (media.availabilityStatus != MediaAvailability.AVAILABLE) {
+        statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
+        return@launch
+      }
       val existing = uiState.value.queue.firstOrNull { it.media.id == mediaId }
       if (existing != null) {
         playbackController.playEntry(existing.entry.id)
