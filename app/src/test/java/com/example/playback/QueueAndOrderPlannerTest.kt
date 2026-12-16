@@ -142,7 +142,7 @@ class QueueAndOrderPlannerTest {
         )
       assertEquals(queueIds, canonicalOrder.map { it.entry.id })
 
-      // Shuffled order is deterministic for same seed, anchors currentEntryId first
+      // Shuffled order is a single deterministic permutation, independent of current track.
       val shuffledA =
         QueueOrderPlanner.buildEffectiveOrder(
           canonicalQueue = canonical,
@@ -158,8 +158,36 @@ class QueueAndOrderPlannerTest {
           shuffleSeed = 42L,
         )
       assertEquals(shuffledA.map { it.entry.id }, shuffledB.map { it.entry.id })
-      assertEquals(queueIds[1], shuffledA.first().entry.id)
       assertEquals(queueIds.toSet(), shuffledA.map { it.entry.id }.toSet())
+
+      // Advancing changes only the current ID, never the seeded permutation.
+      val shuffledFromAnotherCurrent =
+        QueueOrderPlanner.buildEffectiveOrder(
+          canonicalQueue = canonical,
+          currentEntryId = queueIds.last(),
+          shuffleEnabled = true,
+          shuffleSeed = 42L,
+        )
+      assertEquals(shuffledA.map { it.entry.id }, shuffledFromAnotherCurrent.map { it.entry.id })
+
+      val traversed = mutableListOf<Long>()
+      var currentId: Long? = shuffledA.first().entry.id
+      repeat(shuffledA.size) {
+        val next =
+          QueueOrderPlanner.nextEntry(
+            canonicalQueue = canonical,
+            currentEntryId = currentId,
+            shuffleEnabled = true,
+            repeatMode = RepeatMode.OFF,
+            shuffleSeed = 42L,
+          )
+        if (next != null) {
+          traversed += next.entry.id
+          currentId = next.entry.id
+        }
+      }
+      assertEquals(shuffledA.drop(1).map { it.entry.id }, traversed)
+      assertEquals(traversed.size, traversed.toSet().size)
 
       // RepeatMode.ONE repeats current entry on auto-advance
       val repeatOneNext =
