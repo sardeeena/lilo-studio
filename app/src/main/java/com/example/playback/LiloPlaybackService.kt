@@ -14,7 +14,7 @@ import androidx.media3.session.MediaSessionService
  * lifecycle while playback is active. The service is intentionally local-only:
  * it does not configure network data sources or remote media.
  */
-@OptIn(UnstableApi::class)
+@UnstableApi
 class LiloPlaybackService : MediaSessionService() {
 
   private var mediaSession: MediaSession? = null
