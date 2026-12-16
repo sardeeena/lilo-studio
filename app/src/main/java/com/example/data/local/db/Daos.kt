@@ -114,6 +114,9 @@ interface MediaItemDao {
   @Query("DELETE FROM media_items WHERE id = :mediaId")
   suspend fun deleteById(mediaId: Long)
 
+  @Query("DELETE FROM media_items WHERE source_tree_uri = :treeUri")
+  suspend fun deleteBySourceTreeUri(treeUri: String)
+
   @Query("DELETE FROM media_items")
   suspend fun clearAllMedia()
 }
