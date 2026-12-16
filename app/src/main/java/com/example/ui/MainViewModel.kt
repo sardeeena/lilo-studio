@@ -169,6 +169,13 @@ class MainViewModel(
     libraryRepository.scanProgress ?: MutableStateFlow(ScanProgress())
 
   init {
+    viewModelScope.launch {
+      preferencesRepository.userPreferences
+        .map { it.defaultPlaybackSpeed }
+        .distinctUntilChanged()
+        .collect { playbackController.setPlaybackSpeed(it) }
+    }
+
     // Persist active queue identity and real ExoPlayer position for resume.
     // Distinct snapshots prevent redundant Room writes.
     viewModelScope.launch {
@@ -564,6 +571,7 @@ class MainViewModel(
   }
 
   fun setDefaultPlaybackSpeed(speed: Float) {
+    playbackController.setPlaybackSpeed(speed)
     viewModelScope.launch { preferencesRepository.setDefaultPlaybackSpeed(speed) }
   }
 
