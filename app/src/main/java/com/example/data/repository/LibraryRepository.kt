@@ -82,6 +82,10 @@ class LibraryRepository(
     mediaFolderDao.deleteById(folderId)
   }
 
+  suspend fun reorderFolderMedia(treeUri: String, orderedMediaIds: List<Long>) {
+    mediaItemDao.reorderFolderMedia(treeUri = treeUri, orderedMediaIds = orderedMediaIds)
+  }
+
   suspend fun loadThumbnailBitmap(path: String): ImageBitmap? =
     thumbnailGenerator?.loadThumbnailBitmap(path)
 

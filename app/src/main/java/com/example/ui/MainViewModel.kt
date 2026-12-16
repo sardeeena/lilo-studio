@@ -13,6 +13,7 @@ import com.example.data.local.db.FavoriteWithMedia
 import com.example.data.local.db.HistoryWithMedia
 import com.example.data.local.db.LibraryMediaFilter
 import com.example.data.local.db.LibrarySortOption
+import com.example.data.local.db.MediaAvailability
 import com.example.data.local.db.MediaFolderEntity
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
@@ -341,6 +343,13 @@ class MainViewModel(
     viewModelScope.launch { libraryRepository.removeFolderReference(folderId) }
   }
 
+  fun reorderFolderMedia(folderId: Long, orderedMediaIds: List<Long>) {
+    val folder = uiState.value.folders.firstOrNull { it.id == folderId } ?: return
+    viewModelScope.launch {
+      libraryRepository.reorderFolderMedia(folder.treeUri, orderedMediaIds)
+    }
+  }
+
   fun toggleFavorite(mediaId: Long) {
     val isCurrentlyFav = uiState.value.favoriteMediaIds.contains(mediaId)
     viewModelScope.launch { libraryRepository.toggleFavorite(mediaId, isCurrentlyFav) }
@@ -440,6 +449,28 @@ class MainViewModel(
   }
 
   // --- M3 Separate Playback Queue Operations ---
+
+  /** Play a library item immediately without requiring the user to prepare a queue. */
+  fun playMediaNow(mediaId: Long) {
+    viewModelScope.launch {
+      val media = libraryRepository.getById(mediaId) ?: return@launch
+      if (media.availabilityStatus != MediaAvailability.AVAILABLE) {
+        statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
+        return@launch
+      }
+      val existing = uiState.value.queue.firstOrNull { it.media.id == mediaId }
+      if (existing != null) {
+        playbackController.playEntry(existing.entry.id)
+      } else {
+        val entryIds = playbackRepository.appendMedia(listOf(mediaId))
+        val entryId = entryIds.firstOrNull() ?: return@launch
+        // Wait until the Room-backed queue has reached the controller before selecting it.
+        uiState.first { state -> state.queue.any { it.entry.id == entryId } }
+        playbackController.playEntry(entryId)
+      }
+      statusMessageState.value = "Playing selected media"
+    }
+  }
 
   fun appendMediaToQueue(mediaIds: List<Long>) {
     if (mediaIds.isEmpty()) return

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.db.HistoryWithMedia
+import com.example.data.local.db.MediaAvailability
 import com.example.data.local.db.MediaType
 import com.example.ui.components.LiloStudioTopHeader
 import com.example.ui.components.StudioEmptyState
@@ -35,6 +37,7 @@ import com.example.ui.components.formatDuration
 @Composable
 fun HistoryScreen(
   history: List<HistoryWithMedia>,
+  onPlayMediaNow: (Long) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier.fillMaxSize().testTag("screen_history")) {
@@ -64,7 +67,7 @@ fun HistoryScreen(
         items(history, key = { it.media.id }) { item ->
           Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
             Surface(
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.fillMaxWidth().clickable(enabled = item.media.availabilityStatus == MediaAvailability.AVAILABLE) { onPlayMediaNow(item.media.id) },
               shape = MaterialTheme.shapes.medium,
               color = MaterialTheme.colorScheme.surfaceContainer,
               border =

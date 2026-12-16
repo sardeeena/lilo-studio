@@ -70,6 +70,7 @@ fun FavoritesScreen(
   onAppendMediaToPlaylist: (Long, List<Long>) -> Unit,
   onCreatePlaylistAndAdd: suspend (String, List<Long>) -> PlaylistMutationResult,
   onAddToQueue: (List<Long>) -> Unit,
+  onPlayMediaNow: (Long) -> Unit,
   onPlayNext: (List<Long>) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -195,7 +196,7 @@ fun FavoritesScreen(
                         selectedMediaIds =
                           if (isSelected) selectedMediaIds - mediaId else selectedMediaIds + mediaId
                       } else {
-                        menuExpanded = true
+                        onPlayMediaNow(mediaId)
                       }
                     },
                     onLongClick = {

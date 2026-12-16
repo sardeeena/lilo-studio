@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +64,15 @@ fun PlayerScreen(
   onBack: () -> Unit,
   onOpenQueue: () -> Unit,
 ) {
+  var performanceLock by remember { mutableStateOf(false) }
+  var videoFullscreen by remember { mutableStateOf(false) }
+  var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+  BackHandler(enabled = videoFullscreen) { videoFullscreen = false }
+  val hostView = LocalView.current
+  DisposableEffect(hostView, performanceLock) {
+    hostView.keepScreenOn = performanceLock
+    onDispose { hostView.keepScreenOn = false }
+  }
   val current = uiState.currentQueueItem
   val title =
     current?.media?.trackTitle?.takeIf { it.isNotBlank() }
@@ -67,21 +83,99 @@ fun PlayerScreen(
   val position = uiState.playbackPositionMs.coerceIn(0L, duration)
   val isVideo = current?.media?.mediaType == MediaType.VIDEO
 
-  Column(
-    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-  ) {
-    Row(
+  if (isVideo && videoFullscreen) {
+    Box(
+      modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black),
+    ) {
+      AndroidView(
+        factory = { context ->
+          PlayerView(context).apply {
+            useController = false
+            resizeMode = videoResizeMode
+            player = viewModel.mediaPlayer
+          }
+        },
+        update = { playerView ->
+          playerView.player = viewModel.mediaPlayer
+          playerView.resizeMode = videoResizeMode
+        },
+        onRelease = { playerView -> playerView.player = null },
+        modifier = Modifier.fillMaxSize(),
+      )
+      Row(
+        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        TextButton(onClick = { videoFullscreen = false }) {
+          Text("EXIT FULLSCREEN")
+        }
+        TextButton(onClick = onBack, enabled = !performanceLock) {
+          Text("MINIMIZE")
+        }
+      }
+      Row(
+        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
+          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous video", tint = androidx.compose.ui.graphics.Color.White)
+        }
+        IconButton(onClick = viewModel::togglePlayback, enabled = current != null) {
+          Icon(
+            if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+            tint = androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier.size(44.dp),
+          )
+        }
+        IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
+          Icon(Icons.Filled.SkipNext, contentDescription = "Next video", tint = androidx.compose.ui.graphics.Color.White)
+        }
+      }
+    }
+  } else {
+    Column(
+      modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+    ) {
+    if (!videoFullscreen) Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-      IconButton(onClick = onBack) {
-        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+      if (!performanceLock) {
+        if (isVideo) {
+          TextButton(onClick = onBack) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = null)
+            Text("MINIMIZE")
+          }
+        } else {
+          IconButton(onClick = onBack) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+          }
+        }
+      } else {
+        Spacer(Modifier.size(48.dp))
       }
       Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-      TextButton(onClick = onOpenQueue) {
-        Icon(Icons.Filled.QueueMusic, contentDescription = null)
-        Text("Queue")
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { performanceLock = !performanceLock }) {
+          Text(if (performanceLock) "UNLOCK" else "STAGE LOCK")
+        }
+        if (isVideo) {
+          TextButton(onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT }) {
+            Text(if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "FIT" else "FILL")
+          }
+          TextButton(onClick = { videoFullscreen = !videoFullscreen }) {
+            Text(if (videoFullscreen) "EXIT FULL" else "FULLSCREEN")
+          }
+        }
+        if (!performanceLock && !videoFullscreen) {
+          TextButton(onClick = onOpenQueue) {
+            Icon(Icons.Filled.QueueMusic, contentDescription = null)
+            Text("Queue")
+          }
+        }
       }
     }
 
@@ -90,13 +184,16 @@ fun PlayerScreen(
         factory = { context ->
           PlayerView(context).apply {
             useController = false
-            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            resizeMode = videoResizeMode
             player = viewModel.mediaPlayer
           }
         },
-        update = { playerView -> playerView.player = viewModel.mediaPlayer },
+        update = { playerView ->
+          playerView.player = viewModel.mediaPlayer
+          playerView.resizeMode = videoResizeMode
+        },
         onRelease = { playerView -> playerView.player = null },
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
+        modifier = if (videoFullscreen) Modifier.fillMaxWidth().weight(1f).background(androidx.compose.ui.graphics.Color.Black) else Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
       )
     } else {
       Box(
@@ -158,7 +255,7 @@ fun PlayerScreen(
         value = position.toFloat(),
         onValueChange = { viewModel.seekPlayback(it.toLong()) },
         valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-        enabled = current != null && duration > 0L,
+        enabled = current != null && duration > 0L && !performanceLock,
       )
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(formatDuration(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -170,7 +267,7 @@ fun PlayerScreen(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null) {
+        IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock) {
           Icon(
             Icons.Filled.Shuffle,
             contentDescription = "Toggle shuffle",
@@ -200,7 +297,7 @@ fun PlayerScreen(
         IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
           Icon(Icons.Filled.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
         }
-        IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null) {
+        IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock) {
           Icon(
             Icons.Filled.Repeat,
             contentDescription = "Cycle repeat mode",
@@ -210,7 +307,7 @@ fun PlayerScreen(
       }
       Spacer(Modifier.height(12.dp))
       Text(
-        when (uiState.playbackState.repeatMode) {
+        if (performanceLock) "STAGE LOCK ACTIVE · Screen stays awake · Queue and seek controls locked" else when (uiState.playbackState.repeatMode) {
           RepeatMode.OFF -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat off" else "Shuffle off · Repeat off"
           RepeatMode.ONE -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat one" else "Shuffle off · Repeat one"
           RepeatMode.ALL -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat all" else "Shuffle off · Repeat all"
@@ -219,5 +316,6 @@ fun PlayerScreen(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
+  }
   }
 }

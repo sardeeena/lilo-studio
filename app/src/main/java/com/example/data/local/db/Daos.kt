@@ -85,6 +85,7 @@ interface MediaItemDao {
           id = existing.id,
           dateAdded = existing.dateAdded,
           thumbnailPath = item.thumbnailPath ?: existing.thumbnailPath,
+          folderOrder = existing.folderOrder,
         )
       )
       existing.id
@@ -99,6 +100,16 @@ interface MediaItemDao {
 
   @Query("UPDATE media_items SET thumbnail_path = :thumbnailPath WHERE id = :mediaId")
   suspend fun updateThumbnailPath(mediaId: Long, thumbnailPath: String?)
+
+  @Query("UPDATE media_items SET folder_order = :position WHERE id = :mediaId AND source_tree_uri = :treeUri")
+  suspend fun updateFolderOrder(mediaId: Long, treeUri: String, position: Int)
+
+  @Transaction
+  suspend fun reorderFolderMedia(treeUri: String, orderedMediaIds: List<Long>) {
+    orderedMediaIds.forEachIndexed { index, mediaId ->
+      updateFolderOrder(mediaId = mediaId, treeUri = treeUri, position = index)
+    }
+  }
 
   @Query("DELETE FROM media_items WHERE id = :mediaId")
   suspend fun deleteById(mediaId: Long)

@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -23,14 +25,18 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -38,7 +44,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -49,6 +58,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.data.local.db.MediaType
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.navigation.MainDestination
@@ -61,6 +71,48 @@ import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.QueueScreen
 import com.example.ui.screens.SettingsScreen
+
+@OptIn(markerClass = [UnstableApi::class])
+@Composable
+private fun MiniVideoPlayerOverlay(
+  viewModel: MainViewModel,
+  onExpand: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var wide by remember { mutableStateOf(false) }
+  Surface(
+    modifier = modifier.width(if (wide) 320.dp else 220.dp),
+    shape = MaterialTheme.shapes.large,
+    color = androidx.compose.ui.graphics.Color.Black,
+    shadowElevation = 12.dp,
+  ) {
+    Box {
+      AndroidView(
+        factory = { context ->
+          PlayerView(context).apply {
+            useController = false
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            player = viewModel.mediaPlayer
+          }
+        },
+        update = { it.player = viewModel.mediaPlayer },
+        onRelease = { it.player = null },
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+      )
+      Row(
+        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+      ) {
+        TextButton(onClick = { wide = !wide }) {
+          Text(if (wide) "SMALL" else "WIDE", color = androidx.compose.ui.graphics.Color.White)
+        }
+        TextButton(onClick = onExpand) {
+          Text("OPEN", color = androidx.compose.ui.graphics.Color.White)
+        }
+      }
+    }
+  }
+}
 
 const val ROUTE_PLAYLIST_DETAIL_ARG = "playlistId"
 const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{$ROUTE_PLAYLIST_DETAIL_ARG}"
@@ -134,7 +186,7 @@ fun LiloStudioRoot(
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val useNavigationRail = maxWidth >= 600.dp
 
-    if (useNavigationRail) {
+    if (useNavigationRail && currentNavDestination?.route != ROUTE_PLAYER) {
       Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -193,8 +245,15 @@ fun LiloStudioRoot(
                 onOpenPlaylist = openPlaylist,
                 onOpenQueue = openQueue,
               )
+              if (currentQueueItem?.media?.mediaType == MediaType.VIDEO && currentNavDestination?.route != ROUTE_PLAYER) {
+                MiniVideoPlayerOverlay(
+                  viewModel = viewModel,
+                  onExpand = openPlayer,
+                  modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp),
+                )
+              }
             }
-            if (currentQueueItem != null && currentNavDestination?.route != ROUTE_QUEUE) {
+            if (currentQueueItem != null && currentQueueItem.media.mediaType != MediaType.VIDEO && currentNavDestination?.route != ROUTE_QUEUE) {
               MiniPlayerBar(
                 currentItem = currentQueueItem,
                 queueIndex = currentQueueIndex,
@@ -217,8 +276,8 @@ fun LiloStudioRoot(
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-          Column(modifier = Modifier.fillMaxWidth()) {
-            if (currentQueueItem != null && currentNavDestination?.route != ROUTE_QUEUE) {
+          if (currentNavDestination?.route != ROUTE_PLAYER) Column(modifier = Modifier.fillMaxWidth()) {
+            if (currentQueueItem != null && currentQueueItem.media.mediaType != MediaType.VIDEO && currentNavDestination?.route != ROUTE_QUEUE) {
               MiniPlayerBar(
                 currentItem = currentQueueItem,
                 queueIndex = currentQueueIndex,
@@ -284,6 +343,13 @@ fun LiloStudioRoot(
             onOpenPlaylist = openPlaylist,
             onOpenQueue = openQueue,
           )
+          if (currentQueueItem?.media?.mediaType == MediaType.VIDEO && currentNavDestination?.route != ROUTE_PLAYER) {
+            MiniVideoPlayerOverlay(
+              viewModel = viewModel,
+              onExpand = openPlayer,
+              modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(12.dp),
+            )
+          }
         }
       }
     }
@@ -313,6 +379,7 @@ private fun LiloNavHost(
         onCreatePlaylist = viewModel::createPlaylist,
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
+        onPlayMediaNow = viewModel::playMediaNow,
         onPlayNext = viewModel::playNextMedia,
         onAddPlaylistToQueue = viewModel::appendPlaylistToQueue,
         onLoadThumbnail = viewModel::loadThumbnail,
@@ -334,6 +401,8 @@ private fun LiloNavHost(
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onCreatePlaylistAndAdd = viewModel::createPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
+        onPlayMediaNow = viewModel::playMediaNow,
+        onReorderFolderMedia = viewModel::reorderFolderMedia,
         onPlayNext = viewModel::playNextMedia,
         onOpenQueue = onOpenQueue,
       )
@@ -390,6 +459,7 @@ private fun LiloNavHost(
         },
         onAddEntriesToQueue = viewModel::appendPlaylistEntriesToQueue,
         onPlayEntriesNext = viewModel::playNextPlaylistEntries,
+        onPlayMediaNow = viewModel::playMediaNow,
       )
     }
     composable(ROUTE_PLAYER) {
@@ -421,7 +491,7 @@ private fun LiloNavHost(
       )
     }
     composable(MainDestination.HISTORY.route) {
-      HistoryScreen(history = uiState.history)
+      HistoryScreen(history = uiState.history, onPlayMediaNow = viewModel::playMediaNow)
     }
     composable(MainDestination.FAVORITES.route) {
       FavoritesScreen(
@@ -433,6 +503,7 @@ private fun LiloNavHost(
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onCreatePlaylistAndAdd = viewModel::createPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
+        onPlayMediaNow = viewModel::playMediaNow,
         onPlayNext = viewModel::playNextMedia,
       )
     }
