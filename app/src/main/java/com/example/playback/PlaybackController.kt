@@ -55,6 +55,8 @@ interface PlaybackController {
 
   fun togglePlayPause()
 
+  fun setVolume(volume: Float)
+
   fun seekTo(positionMs: Long)
 
   fun skipNext()
@@ -123,6 +125,8 @@ class SessionPlaybackController : PlaybackController {
       if (prev.currentEntry == null) prev else prev.copy(status = PlaybackStatus.PAUSED)
     }
   }
+
+  override fun setVolume(volume: Float) = Unit
 
   override fun togglePlayPause() {
     _session.update { prev ->

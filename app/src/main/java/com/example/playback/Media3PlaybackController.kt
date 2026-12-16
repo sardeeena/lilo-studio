@@ -48,6 +48,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   private var shuffleSeed = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED
   private var repeatMode = RepeatMode.OFF
   private var playbackSpeed = 1.0f
+  private var playbackVolume = 1.0f
   private var desiredPlayWhenReady = false
   private var appliedMediaIds: List<String> = emptyList()
   private var appliedCurrentEntryId: Long? = null
@@ -125,6 +126,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
             mediaController = controller
             controller.addListener(listener)
             controller.setPlaybackSpeed(playbackSpeed)
+            controller.volume = playbackVolume
             applyQueue()
             if (desiredPlayWhenReady) controller.play()
             publish(controller)
@@ -205,7 +207,13 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
   override fun play() {
     desiredPlayWhenReady = true
-    mediaController?.play()
+    mediaController?.let { player ->
+      if (player.playbackState == Player.STATE_ENDED || player.playerError != null) {
+        player.seekTo(0L)
+        if (player.playerError != null) player.prepare()
+      }
+      player.play()
+    }
   }
 
   override fun pause() {
@@ -214,9 +222,17 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   }
 
   override fun togglePlayPause() {
-    mediaController?.let {
-      if (it.playWhenReady) pause() else play()
+    mediaController?.let { player ->
+      if (player.isPlaying) pause() else play()
+    } ?: run {
+      desiredPlayWhenReady = !desiredPlayWhenReady
+      if (desiredPlayWhenReady) connectController()
     }
+  }
+
+  override fun setVolume(volume: Float) {
+    playbackVolume = volume.coerceIn(0f, 1f)
+    mediaController?.volume = playbackVolume
   }
 
   override fun seekTo(positionMs: Long) {
@@ -226,11 +242,27 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   }
 
   override fun skipNext() {
-    mediaController?.seekToNextMediaItem()
+    mediaController?.let { player ->
+      if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+      else if (repeatMode == RepeatMode.ALL && player.mediaItemCount > 0) {
+        player.seekTo(0, 0L)
+        player.play()
+      }
+    }
   }
 
   override fun skipPrevious() {
-    mediaController?.seekToPreviousMediaItem()
+    mediaController?.let { player ->
+      if (player.currentPosition > 3_000L) {
+        player.seekTo(0L)
+        player.play()
+      } else if (player.hasPreviousMediaItem()) {
+        player.seekToPreviousMediaItem()
+      } else if (player.mediaItemCount > 0) {
+        player.seekTo(0, 0L)
+        player.play()
+      }
+    }
   }
 
   override fun setPlaybackSpeed(speed: Float) {
@@ -304,6 +336,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
     player.setMediaItems(mediaItems, startIndex, startPosition)
     player.setPlaybackSpeed(playbackSpeed)
+    player.volume = playbackVolume
     player.repeatMode =
       when (repeatMode) {
         RepeatMode.OFF -> Player.REPEAT_MODE_OFF
