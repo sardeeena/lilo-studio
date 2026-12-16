@@ -3,6 +3,7 @@ package com.example.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.util.concurrent.Executor
 
 /**
  * Production PlaybackController backed by a MediaController connected to
@@ -45,6 +45,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   private var shuffleEnabled = false
   private var shuffleSeed = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED
   private var repeatMode = RepeatMode.OFF
+  private var playbackSpeed = 1.0f
   private var appliedMediaIds: List<String> = emptyList()
   private var appliedCurrentEntryId: Long? = null
   private var released = false
@@ -77,6 +78,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
           .onSuccess { controller ->
             mediaController = controller
             controller.addListener(listener)
+            controller.setPlaybackSpeed(playbackSpeed)
             applyQueue()
             publish(controller)
           }
@@ -89,7 +91,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
             }
           }
       },
-      Executor { command -> command.run() },
+      ContextCompat.getMainExecutor(appContext),
     )
 
     // Media3 does not emit a listener callback for every playback-position tick.
@@ -173,6 +175,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
   override fun setPlaybackSpeed(speed: Float) {
     val safeSpeed = speed.coerceIn(0.25f, 2.0f)
+    playbackSpeed = safeSpeed
     mediaController?.setPlaybackSpeed(safeSpeed)
     _session.update { it.copy(playbackSpeed = safeSpeed) }
   }
@@ -222,11 +225,21 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     if (mediaIds == appliedMediaIds && targetId == appliedCurrentEntryId) return
 
     val wasPlaying = player.isPlaying
+    if (ordered.isEmpty()) {
+      player.clearMediaItems()
+      appliedMediaIds = emptyList()
+      appliedCurrentEntryId = null
+      currentEntryId = null
+      currentPositionMs = 0L
+      publish(player)
+      return
+    }
     val startIndex = targetIndex.takeIf { it >= 0 } ?: 0
     val startPosition = if (targetIndex >= 0) currentPositionMs else 0L
     val mediaItems = ordered.map(::toMediaItem)
 
     player.setMediaItems(mediaItems, startIndex, startPosition)
+    player.setPlaybackSpeed(playbackSpeed)
     player.repeatMode =
       when (repeatMode) {
         RepeatMode.OFF -> Player.REPEAT_MODE_OFF
