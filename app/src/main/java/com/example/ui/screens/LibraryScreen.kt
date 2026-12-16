@@ -762,6 +762,8 @@ private fun FolderContentsSheet(
 ) {
   var currentPath by remember(folder.id) { mutableStateOf("") }
   var sortMode by remember(folder.id) { mutableStateOf("MANUAL") }
+  var folderSearch by remember(folder.id) { mutableStateOf("") }
+  var folderMediaType by remember(folder.id) { mutableStateOf("ALL") }
   val prefix = if (currentPath.isBlank()) "" else "$currentPath/"
   val childFolders = remember(mediaItems, currentPath) {
     mediaItems.mapNotNull { item ->
@@ -770,8 +772,18 @@ private fun FolderContentsSheet(
       else path.removePrefix(prefix).substringBefore('/').takeIf { it.isNotBlank() }
     }.distinct().sortedBy { it.lowercase() }
   }
-  val currentItems = remember(mediaItems, currentPath) {
-    mediaItems.filter { it.folderPath == currentPath }
+  val currentItems = remember(mediaItems, currentPath, folderSearch, folderMediaType) {
+    mediaItems.filter { item ->
+      item.folderPath == currentPath &&
+        (folderMediaType == "ALL" ||
+          (folderMediaType == "AUDIO" && item.mediaType == MediaType.AUDIO) ||
+          (folderMediaType == "VIDEO" && item.mediaType == MediaType.VIDEO)) &&
+        (folderSearch.isBlank() ||
+          item.displayName.contains(folderSearch, ignoreCase = true) ||
+          item.trackTitle?.contains(folderSearch, ignoreCase = true) == true ||
+          item.artist?.contains(folderSearch, ignoreCase = true) == true ||
+          item.album?.contains(folderSearch, ignoreCase = true) == true)
+    }
   }
   var manualOrderIds by remember(folder.id, currentPath, currentItems) {
     mutableStateOf(currentItems.sortedBy { it.folderOrder }.map { it.id })
@@ -794,7 +806,31 @@ private fun FolderContentsSheet(
       if (currentPath.isNotBlank()) {
         TextButton(onClick = { currentPath = currentPath.substringBeforeLast('/', "") }) { Text("← Parent folder") }
       }
-      Text(currentItems.size.toString() + " media items · " + childFolders.size.toString() + " subfolders", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(currentItems.size.toString() + " matching media items · " + childFolders.size.toString() + " subfolders", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      OutlinedTextField(
+        value = folderSearch,
+        onValueChange = { folderSearch = it },
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        placeholder = { Text("Search this folder") },
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Search this folder") },
+        trailingIcon = {
+          if (folderSearch.isNotBlank()) {
+            IconButton(onClick = { folderSearch = "" }) {
+              Icon(Icons.Filled.Clear, contentDescription = "Clear folder search")
+            }
+          }
+        },
+      )
+      Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("ALL" to "All", "AUDIO" to "Music", "VIDEO" to "Music videos").forEach { (type, label) ->
+          FilterChip(
+            selected = folderMediaType == type,
+            onClick = { folderMediaType = type },
+            label = { Text(label) },
+          )
+        }
+      }
       Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = sortMode == "MANUAL", onClick = { sortMode = "MANUAL" }, label = { Text("Manual order") })
         FilterChip(selected = sortMode == "NAME", onClick = { sortMode = "NAME" }, label = { Text("Name") })
