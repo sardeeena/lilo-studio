@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +64,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.R
 import com.example.data.local.db.MediaType
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
@@ -71,6 +78,7 @@ import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.QueueScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.theme.StudioMagenta
 
 @OptIn(markerClass = [UnstableApi::class])
 @Composable
@@ -184,19 +192,27 @@ fun LiloStudioRoot(
     }
 
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    // A restrained 2dp blur keeps the supplied artwork atmospheric without softening it excessively.
+    Image(
+      painter = painterResource(R.drawable.lilo_background),
+      contentDescription = null,
+      contentScale = ContentScale.Crop,
+      modifier = Modifier.fillMaxSize().blur(2.dp),
+    )
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
     val useNavigationRail = maxWidth >= 600.dp
 
     if (useNavigationRail && currentNavDestination?.route != ROUTE_PLAYER) {
       Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       ) { innerPadding ->
         Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
           NavigationRail(
             modifier = Modifier.fillMaxHeight(),
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = Color.Black.copy(alpha = 0.34f),
             contentColor = MaterialTheme.colorScheme.onSurface,
           ) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -225,9 +241,9 @@ fun LiloStudioRoot(
                 },
                 colors =
                   NavigationRailItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedIconColor = StudioMagenta,
+                    selectedTextColor = StudioMagenta,
+                    indicatorColor = StudioMagenta.copy(alpha = 0.18f),
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                   ),
