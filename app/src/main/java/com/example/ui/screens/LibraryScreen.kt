@@ -129,13 +129,6 @@ fun LibraryScreen(
       }
     }
 
-  val filesPickerLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-      if (uris.isNotEmpty()) {
-        onImportDocuments(uris)
-      }
-    }
-
   val reconnectDocumentLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
       if (uri != null) {
@@ -913,11 +906,13 @@ private fun MediaLibraryRow(
   val subtitle =
     if (item.mediaType == MediaType.AUDIO) {
       val artistPart = item.artist?.takeIf { it.isNotBlank() } ?: "Unknown Artist"
-      "Audio · ${formatDuration(item.duration)} · $artistPart"
+      val locationPart = item.folderPath.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+      "Audio · ${formatDuration(item.duration)} · $artistPart$locationPart"
     } else {
       val resolutionPart =
         if (item.width > 0 && item.height > 0) " · ${item.width}x${item.height}" else ""
-      "Video · ${formatDuration(item.duration)}$resolutionPart · ${formatFileSize(item.size)}"
+      val locationPart = item.folderPath.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+      "Video · ${formatDuration(item.duration)}$resolutionPart · ${formatFileSize(item.size)}$locationPart"
     }
 
   Surface(
