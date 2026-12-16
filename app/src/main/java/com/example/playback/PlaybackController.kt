@@ -57,6 +57,8 @@ interface PlaybackController {
 
   fun setVolume(volume: Float)
 
+  fun setEqualizerGain(band: String, gainDb: Float)
+
   fun seekTo(positionMs: Long)
 
   fun skipNext()
@@ -127,6 +129,8 @@ class SessionPlaybackController : PlaybackController {
   }
 
   override fun setVolume(volume: Float) = Unit
+
+  override fun setEqualizerGain(band: String, gainDb: Float) = Unit
 
   override fun togglePlayPause() {
     _session.update { prev ->
