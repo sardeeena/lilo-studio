@@ -111,6 +111,7 @@ fun LibraryScreen(
   onAppendMediaToPlaylist: (playlistId: Long, mediaIds: List<Long>) -> Unit,
   onCreatePlaylistAndAdd: suspend (name: String, mediaIds: List<Long>) -> PlaylistMutationResult,
   onAddToQueue: (mediaIds: List<Long>) -> Unit,
+  onPlayMediaNow: (mediaId: Long) -> Unit,
   onPlayNext: (mediaIds: List<Long>) -> Unit,
   onOpenQueue: () -> Unit,
   modifier: Modifier = Modifier,
@@ -462,7 +463,7 @@ fun LibraryScreen(
                   selectedMediaIds =
                     if (isSelected) selectedMediaIds - item.id else selectedMediaIds + item.id
                 } else {
-                  inspectedItem = item
+                  onPlayMediaNow(item.id)
                 }
               },
               onLongPress = {
