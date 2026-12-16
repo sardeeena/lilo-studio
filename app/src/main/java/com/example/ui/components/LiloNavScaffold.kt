@@ -72,6 +72,7 @@ import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.QueueScreen
 import com.example.ui.screens.SettingsScreen
 
+@OptIn(markerClass = [UnstableApi::class])
 @Composable
 private fun MiniVideoPlayerOverlay(
   viewModel: MainViewModel,
