@@ -438,8 +438,10 @@ class MainViewModel(
 
   fun appendMediaToQueue(mediaIds: List<Long>) {
     if (mediaIds.isEmpty()) return
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       playbackRepository.appendMedia(mediaIds)
+      if (shouldStartPlayback) playbackController.play()
       statusMessageState.value =
         "Added ${mediaIds.size} item${if (mediaIds.size == 1) "" else "s"} to queue"
     }
@@ -447,28 +449,34 @@ class MainViewModel(
 
   fun playNextMedia(mediaIds: List<Long>) {
     if (mediaIds.isEmpty()) return
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       playbackRepository.playNextMedia(mediaIds)
+      if (shouldStartPlayback) playbackController.play()
       statusMessageState.value =
         "Queued ${mediaIds.size} item${if (mediaIds.size == 1) "" else "s"} to play next"
     }
   }
 
   fun appendPlaylistToQueue(playlistId: Long) {
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       val entries = playlistRepository.getPlaylistEntriesSync(playlistId)
       if (entries.isNotEmpty()) {
         playbackRepository.appendPlaylistEntries(entries = entries, activePlaylistId = playlistId)
+        if (shouldStartPlayback) playbackController.play()
         statusMessageState.value = "Added ${entries.size} playlist entries to queue"
       }
     }
   }
 
   fun playPlaylistNext(playlistId: Long) {
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       val entries = playlistRepository.getPlaylistEntriesSync(playlistId)
       if (entries.isNotEmpty()) {
         playbackRepository.playNextPlaylistEntries(entries)
+        if (shouldStartPlayback) playbackController.play()
         statusMessageState.value = "Queued ${entries.size} playlist entries next"
       }
     }
@@ -476,8 +484,10 @@ class MainViewModel(
 
   fun appendPlaylistEntriesToQueue(entries: List<PlaylistEntryEntity>, activePlaylistId: Long? = null) {
     if (entries.isEmpty()) return
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       playbackRepository.appendPlaylistEntries(entries = entries, activePlaylistId = activePlaylistId)
+      if (shouldStartPlayback) playbackController.play()
       statusMessageState.value =
         "Added ${entries.size} entr${if (entries.size == 1) "y" else "ies"} to queue"
     }
@@ -491,14 +501,17 @@ class MainViewModel(
         entries = entries,
         startIndex = startIndex,
       )
+      playbackController.play()
       statusMessageState.value = "Loaded playlist into queue (${entries.size} entries)"
     }
   }
 
   fun playNextPlaylistEntries(entries: List<PlaylistEntryEntity>) {
     if (entries.isEmpty()) return
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       playbackRepository.playNextPlaylistEntries(entries)
+      if (shouldStartPlayback) playbackController.play()
       statusMessageState.value =
         "Queued ${entries.size} entr${if (entries.size == 1) "" else "ies"} next"
     }
