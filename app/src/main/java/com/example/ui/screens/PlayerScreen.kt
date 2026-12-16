@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -152,7 +154,7 @@ fun PlayerScreen(
     }
   } else {
     Column(
-      modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+      modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()),
     ) {
     if (!videoFullscreen) Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -194,21 +196,52 @@ fun PlayerScreen(
     }
 
     if (isVideo) {
-      AndroidView(
-        factory = { context ->
-          PlayerView(context).apply {
-            useController = false
-            resizeMode = videoResizeMode
-            player = viewModel.mediaPlayer
+      Box(
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
+      ) {
+        AndroidView(
+          factory = { context ->
+            PlayerView(context).apply {
+              useController = false
+              resizeMode = videoResizeMode
+              player = viewModel.mediaPlayer
+            }
+          },
+          update = { playerView ->
+            playerView.player = viewModel.mediaPlayer
+            playerView.resizeMode = videoResizeMode
+          },
+          onRelease = { playerView -> playerView.player = null },
+          modifier = Modifier.fillMaxSize(),
+        )
+        Column(
+          modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.88f))))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+          Slider(
+            value = position.toFloat(),
+            onValueChange = { viewModel.seekPlayback(it.toLong()) },
+            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+            enabled = current != null && duration > 0L && !performanceLock,
+          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
+              Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous", tint = androidx.compose.ui.graphics.Color.White)
+            }
+            IconButton(onClick = viewModel::togglePlayback, enabled = current != null) {
+              Icon(if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (uiState.isPlaying) "Pause" else "Play", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(36.dp))
+            }
+            IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
+              Icon(Icons.Filled.SkipNext, contentDescription = "Next", tint = androidx.compose.ui.graphics.Color.White)
+            }
           }
-        },
-        update = { playerView ->
-          playerView.player = viewModel.mediaPlayer
-          playerView.resizeMode = videoResizeMode
-        },
-        onRelease = { playerView -> playerView.player = null },
-        modifier = if (videoFullscreen) Modifier.fillMaxWidth().weight(1f).background(androidx.compose.ui.graphics.Color.Black) else Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
-      )
+        }
+      }
     } else {
       Box(
         modifier =
