@@ -46,11 +46,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.round
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.round
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -106,7 +105,7 @@ private fun MiniVideoPlayerOverlay(
       .pointerInput(Unit) {
         detectDragGestures { change, dragAmount ->
           change.consume()
-          dragOffset += dragAmount.round()
+          dragOffset = dragOffset + dragAmount.round()
         }
       }
       .width(if (wide) 320.dp else 220.dp),
