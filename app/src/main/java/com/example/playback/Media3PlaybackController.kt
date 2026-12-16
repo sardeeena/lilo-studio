@@ -51,6 +51,11 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   private var repeatMode = RepeatMode.OFF
   private var playbackSpeed = 1.0f
   private var playbackVolume = 1.0f
+  private val equalizerGainsDb = mutableMapOf(
+    LiloPlaybackService.BAND_BASS to 0f,
+    LiloPlaybackService.BAND_MID to 0f,
+    LiloPlaybackService.BAND_TREBLE to 0f,
+  )
   private var desiredPlayWhenReady = false
   private var appliedMediaIds: List<String> = emptyList()
   private var appliedCurrentEntryId: Long? = null
@@ -131,6 +136,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
             controller.setPlaybackSpeed(playbackSpeed)
             controller.volume = playbackVolume
             applyQueue()
+            applyEqualizerGains()
             if (desiredPlayWhenReady) controller.play()
             publish(controller)
             reconnectJob?.cancel()
@@ -240,9 +246,19 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
   override fun setEqualizerGain(band: String, gainDb: Float) {
     if (band !in setOf(LiloPlaybackService.BAND_BASS, LiloPlaybackService.BAND_MID, LiloPlaybackService.BAND_TREBLE)) return
+    val safeGain = gainDb.coerceIn(-10f, 10f)
+    equalizerGainsDb[band] = safeGain
+    sendEqualizerGain(band, safeGain)
+  }
+
+  private fun applyEqualizerGains() {
+    equalizerGainsDb.forEach { (band, gainDb) -> sendEqualizerGain(band, gainDb) }
+  }
+
+  private fun sendEqualizerGain(band: String, gainDb: Float) {
     val args = Bundle().apply {
       putString(LiloPlaybackService.KEY_EQ_BAND, band)
-      putFloat(LiloPlaybackService.KEY_EQ_GAIN_DB, gainDb.coerceIn(-10f, 10f))
+      putFloat(LiloPlaybackService.KEY_EQ_GAIN_DB, gainDb)
     }
     mediaController?.sendCustomCommand(
       SessionCommand(LiloPlaybackService.ACTION_SET_EQ, Bundle.EMPTY),
