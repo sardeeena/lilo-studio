@@ -46,6 +46,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   private var shuffleSeed = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED
   private var repeatMode = RepeatMode.OFF
   private var playbackSpeed = 1.0f
+  private var desiredPlayWhenReady = false
   private var appliedMediaIds: List<String> = emptyList()
   private var appliedCurrentEntryId: Long? = null
   private var released = false
@@ -80,6 +81,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
             controller.addListener(listener)
             controller.setPlaybackSpeed(playbackSpeed)
             applyQueue()
+            if (desiredPlayWhenReady) controller.play()
             publish(controller)
           }
           .onFailure { error ->
@@ -135,6 +137,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   }
 
   override fun playEntry(entryId: Long) {
+    desiredPlayWhenReady = true
     currentEntryId = entryId
     currentPositionMs = 0L
     applyQueue()
@@ -148,15 +151,19 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   }
 
   override fun play() {
+    desiredPlayWhenReady = true
     mediaController?.play()
   }
 
   override fun pause() {
+    desiredPlayWhenReady = false
     mediaController?.pause()
   }
 
   override fun togglePlayPause() {
-    mediaController?.let { if (it.isPlaying) it.pause() else it.play() }
+    mediaController?.let {
+      if (it.playWhenReady) pause() else play()
+    }
   }
 
   override fun seekTo(positionMs: Long) {
@@ -224,7 +231,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     val targetIndex = ordered.indexOfFirst { it.entry.id == targetId }
     if (mediaIds == appliedMediaIds && targetId == appliedCurrentEntryId) return
 
-    val wasPlaying = player.isPlaying
+    val wasPlayWhenReady = player.playWhenReady
     if (ordered.isEmpty()) {
       player.clearMediaItems()
       appliedMediaIds = emptyList()
@@ -247,7 +254,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
         RepeatMode.ALL -> Player.REPEAT_MODE_ALL
       }
     player.prepare()
-    if (wasPlaying) player.play()
+    if (wasPlayWhenReady || desiredPlayWhenReady) player.play()
 
     appliedMediaIds = mediaIds
     appliedCurrentEntryId = targetId
