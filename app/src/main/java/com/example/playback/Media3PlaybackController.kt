@@ -2,7 +2,6 @@ package com.example.playback
 
 import android.content.ComponentName
 import android.content.Context
-import android.media.audiofx.Equalizer
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -50,9 +49,6 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   private var repeatMode = RepeatMode.OFF
   private var playbackSpeed = 1.0f
   private var playbackVolume = 1.0f
-  private var audioEqualizer: Equalizer? = null
-  private val equalizerGains = IntArray(3)
-  private var equalizerSessionId: Int = 0
   private var desiredPlayWhenReady = false
   private var appliedMediaIds: List<String> = emptyList()
   private var appliedCurrentEntryId: Long? = null
@@ -70,9 +66,6 @@ class Media3PlaybackController(context: Context) : PlaybackController {
         mediaController?.let(::publish)
       }
 
-      override fun onAudioSessionIdChanged(audioSessionId: Int) {
-        attachEqualizer(audioSessionId)
-      }
     }
 
   private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
@@ -243,43 +236,6 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     mediaController?.volume = playbackVolume
   }
 
-  /** Apply bass, midrange, or treble gain in millibels to the active audio session. */
-  fun setEqualizerBand(band: Int, gainMb: Int) {
-    if (band !in 0..2) return
-    equalizerGains[band] = gainMb.coerceIn(-1_000, 1_000)
-    applyEqualizerGains()
-  }
-
-  private fun attachEqualizer(audioSessionId: Int) {
-    if (audioSessionId <= 0 || audioSessionId == equalizerSessionId) return
-    runCatching { audioEqualizer?.release() }
-    audioEqualizer = null
-    equalizerSessionId = audioSessionId
-    audioEqualizer = runCatching {
-      Equalizer(0, audioSessionId).apply {
-        enabled = true
-      }
-    }.getOrNull()
-    applyEqualizerGains()
-  }
-
-  private fun applyEqualizerGains() {
-    val effect = audioEqualizer ?: return
-    runCatching {
-      val count = effect.numberOfBands.toInt()
-      if (count <= 0) return
-      val targets = intArrayOf(100_000, 1_000_000, 8_000_000)
-      targets.forEachIndexed { slot, target ->
-        val selected = (0 until count).minByOrNull { index ->
-          kotlin.math.abs(effect.getCenterFreq(index.toShort()).toLong() - target.toLong())
-        } ?: return@forEachIndexed
-        val range = effect.bandLevelRange
-        effect.setBandLevel(selected.toShort(), equalizerGains[slot].coerceIn(range[0].toInt(), range[1].toInt()).toShort())
-      }
-      effect.enabled = true
-    }
-  }
-
   override fun seekTo(positionMs: Long) {
     val target = positionMs.coerceAtLeast(0L)
     currentPositionMs = target
@@ -342,9 +298,6 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     reconnectJob = null
     mediaController?.removeListener(listener)
     mediaController = null
-    runCatching { audioEqualizer?.release() }
-    audioEqualizer = null
-    equalizerSessionId = 0
     controllerFuture?.let(MediaController::releaseFuture)
     controllerFuture = null
     scope.cancel()
