@@ -3,6 +3,7 @@ package com.example.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -10,6 +11,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.media3.session.SessionCommand
 import com.example.data.local.db.QueueEntryWithMedia
 import com.example.data.local.db.RepeatMode
 import kotlinx.coroutines.CoroutineScope
@@ -234,6 +236,18 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   override fun setVolume(volume: Float) {
     playbackVolume = volume.coerceIn(0f, 1f)
     mediaController?.volume = playbackVolume
+  }
+
+  override fun setEqualizerGain(band: String, gainDb: Float) {
+    if (band !in setOf(LiloPlaybackService.BAND_BASS, LiloPlaybackService.BAND_MID, LiloPlaybackService.BAND_TREBLE)) return
+    val args = Bundle().apply {
+      putString(LiloPlaybackService.KEY_EQ_BAND, band)
+      putFloat(LiloPlaybackService.KEY_EQ_GAIN_DB, gainDb.coerceIn(-10f, 10f))
+    }
+    mediaController?.sendCustomCommand(
+      SessionCommand(LiloPlaybackService.ACTION_SET_EQ, Bundle.EMPTY),
+      args,
+    )
   }
 
   override fun seekTo(positionMs: Long) {
