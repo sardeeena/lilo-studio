@@ -288,7 +288,7 @@ class LiloDatabaseTest {
   }
 
   @Test
-  fun `migration 1 to 2 preserves existing media and playlists without data loss`() = runTest {
+  fun `migration 1 through 3 preserves existing media, playlists, and adds folder order`() = runTest {
     val dbFile = File(tempFolder.newFolder(), "migration_test.db")
     val v1SchemaFile = findSchemaFile(version = 1)
     assertNotNull("Expected exported v1 schema 1.json", v1SchemaFile)
