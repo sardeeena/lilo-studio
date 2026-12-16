@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,8 +47,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import com.example.data.local.db.MediaType
@@ -67,8 +70,11 @@ fun PlayerScreen(
   var performanceLock by remember { mutableStateOf(false) }
   var videoFullscreen by remember { mutableStateOf(false) }
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
-  BackHandler(enabled = videoFullscreen) { videoFullscreen = false }
+  BackHandler(enabled = videoFullscreen || performanceLock) {
+    if (videoFullscreen) videoFullscreen = false
+  }
   val hostView = LocalView.current
+  val context = LocalContext.current
   DisposableEffect(hostView, performanceLock) {
     hostView.keepScreenOn = performanceLock
     onDispose { hostView.keepScreenOn = false }
@@ -219,6 +225,31 @@ fun PlayerScreen(
           tint = MaterialTheme.colorScheme.primary,
           modifier = Modifier.size(112.dp),
         )
+      }
+    }
+
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+      horizontalArrangement = Arrangement.Center,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      TextButton(
+        onClick = {
+          viewModel.mediaPlayer?.let { player ->
+            TrackSelectionDialogBuilder(context, "Audio track", player, C.TRACK_TYPE_AUDIO).build().show()
+          }
+        },
+        enabled = current != null && !performanceLock && viewModel.mediaPlayer != null,
+      ) { Text("AUDIO TRACK") }
+      if (isVideo) {
+        TextButton(
+          onClick = {
+            viewModel.mediaPlayer?.let { player ->
+              TrackSelectionDialogBuilder(context, "Subtitles", player, C.TRACK_TYPE_TEXT).build().show()
+            }
+          },
+          enabled = current != null && !performanceLock && viewModel.mediaPlayer != null,
+        ) { Text("SUBTITLES") }
       }
     }
 
