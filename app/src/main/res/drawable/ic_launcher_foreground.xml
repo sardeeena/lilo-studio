@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Reuse the supplied Lilo Studio artwork, scaled down to sit comfortably inside the adaptive icon safe zone. -->
     <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/lilo_launcher_icon"
+        android:width="96dp"
+        android:height="64dp"
+        android:drawable="@drawable/lilo_background"
         android:gravity="center" />
 </layer-list>
