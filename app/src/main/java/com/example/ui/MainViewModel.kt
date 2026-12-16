@@ -342,6 +342,13 @@ class MainViewModel(
     viewModelScope.launch { libraryRepository.removeFolderReference(folderId) }
   }
 
+  fun reorderFolderMedia(folderId: Long, orderedMediaIds: List<Long>) {
+    val folder = uiState.value.folders.firstOrNull { it.id == folderId } ?: return
+    viewModelScope.launch {
+      libraryRepository.reorderFolderMedia(folder.treeUri, orderedMediaIds)
+    }
+  }
+
   fun toggleFavorite(mediaId: Long) {
     val isCurrentlyFav = uiState.value.favoriteMediaIds.contains(mediaId)
     viewModelScope.launch { libraryRepository.toggleFavorite(mediaId, isCurrentlyFav) }
