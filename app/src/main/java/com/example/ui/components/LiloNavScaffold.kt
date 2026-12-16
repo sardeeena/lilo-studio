@@ -120,8 +120,9 @@ fun LiloStudioRoot(
       0
     }
   val progressFraction =
-    if (currentQueueItem != null && currentQueueItem.media.duration > 0L) {
-      uiState.playbackState.currentPosition.toFloat() / currentQueueItem.media.duration.toFloat()
+    val totalDuration = uiState.playbackDurationMs.takeIf { it > 0L } ?: currentQueueItem?.media?.duration ?: 0L
+    if (currentQueueItem != null && totalDuration > 0L) {
+      uiState.playbackPositionMs.toFloat() / totalDuration.toFloat()
     } else {
       0f
     }
