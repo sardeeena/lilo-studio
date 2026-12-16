@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,8 +60,8 @@ fun PlayerScreen(
       ?: current?.media?.displayName
       ?: "Nothing Playing"
   val artist = current?.media?.artist?.takeIf { it.isNotBlank() } ?: "Lilo Studio"
-  val duration = current?.media?.duration?.coerceAtLeast(0L) ?: 0L
-  val position = uiState.playbackState.currentPosition.coerceIn(0L, duration)
+  val duration = (uiState.playbackDurationMs.takeIf { it > 0L } ?: current?.media?.duration ?: 0L).coerceAtLeast(0L)
+  val position = uiState.playbackPositionMs.coerceIn(0L, duration)
   val isVideo = current?.media?.mediaType == MediaType.VIDEO
 
   Column(
@@ -94,6 +92,7 @@ fun PlayerScreen(
           }
         },
         update = { playerView -> playerView.player = viewModel.mediaPlayer },
+        onRelease = { playerView -> playerView.player = null },
         modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
       )
     } else {
@@ -142,6 +141,15 @@ fun PlayerScreen(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
       )
+      if (uiState.playbackErrorMessage != null) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+          uiState.playbackErrorMessage,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.error,
+          textAlign = TextAlign.Center,
+        )
+      }
       Spacer(Modifier.height(18.dp))
       Slider(
         value = position.toFloat(),
