@@ -1,6 +1,7 @@
 package com.example.di
 
 import android.content.Context
+import android.os.Build
 import com.example.data.local.db.LiloDatabase
 import com.example.data.media.AndroidMediaMetadataExtractor
 import com.example.data.media.DocumentTreeAccessor
@@ -16,6 +17,7 @@ import com.example.data.repository.PlaybackRepository
 import com.example.data.repository.PlaylistRepository
 import com.example.playback.PlaybackController
 import com.example.playback.Media3PlaybackController
+import com.example.playback.SessionPlaybackController
 
 class AppContainer(context: Context) {
 
@@ -69,6 +71,12 @@ class AppContainer(context: Context) {
   }
 
   val playbackController: PlaybackController by lazy {
-    Media3PlaybackController(appContext)
+    // Robolectric has no real Android media-session service/binder. Keep UI tests
+    // deterministic while physical devices always use the production Media3 engine.
+    if (Build.FINGERPRINT.contains("robolectric", ignoreCase = true)) {
+      SessionPlaybackController()
+    } else {
+      Media3PlaybackController(appContext)
+    }
   }
 }
