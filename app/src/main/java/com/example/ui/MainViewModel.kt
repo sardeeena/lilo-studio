@@ -37,6 +37,7 @@ import androidx.media3.common.Player
 import com.example.playback.PlaybackSessionSnapshot
 import com.example.playback.PlaybackStatus
 import com.example.playback.QueueOrderPlanner
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -93,6 +94,7 @@ data class MainUiState(
       } ?: playlists.firstOrNull()
 }
 
+@OptIn(FlowPreview::class)
 class MainViewModel(
   private val preferencesRepository: UserPreferencesRepository,
   private val libraryRepository: LibraryRepository,
