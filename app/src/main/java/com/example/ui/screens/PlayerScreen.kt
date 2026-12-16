@@ -92,8 +92,15 @@ fun PlayerScreen(
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       if (!performanceLock) {
-        IconButton(onClick = onBack) {
-          Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+        if (isVideo) {
+          TextButton(onClick = onBack) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = null)
+            Text("MINIMIZE")
+          }
+        } else {
+          IconButton(onClick = onBack) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+          }
         }
       } else {
         Spacer(Modifier.size(48.dp))
