@@ -143,7 +143,8 @@ class LiloDatabaseTest {
     val updatedId =
       mediaDao.upsertPreservingIdentity(
         sampleAudio(duration = 222_000L, artist = "Updated Artist").copy(
-          thumbnailPath = "/tmp/thumb.jpg"
+          thumbnailPath = "/tmp/thumb.jpg",
+          folderPath = "Live Set/Encore",
         )
       )
 
@@ -152,6 +153,7 @@ class LiloDatabaseTest {
     assertEquals(222_000L, stored?.duration)
     assertEquals("Updated Artist", stored?.artist)
     assertEquals("/tmp/thumb.jpg", stored?.thumbnailPath)
+    assertEquals("Live Set/Encore", stored?.folderPath)
 
     val entries = playlistDao.observePlaylistEntries(playlistId).first()
     assertEquals(1, entries.size)
