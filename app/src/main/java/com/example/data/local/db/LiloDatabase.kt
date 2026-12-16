@@ -37,7 +37,7 @@ abstract class LiloDatabase : RoomDatabase() {
 
   companion object {
     const val DATABASE_NAME = "lilo_studio.db"
-    const val DATABASE_VERSION = 3
+    const val DATABASE_VERSION = 4
 
     fun create(context: Context): LiloDatabase =
       Room.databaseBuilder(
