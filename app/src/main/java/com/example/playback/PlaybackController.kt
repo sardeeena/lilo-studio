@@ -27,15 +27,20 @@ data class PlaybackSessionSnapshot(
   val playbackSpeed: Float = 1.0f,
   val repeatMode: RepeatMode = RepeatMode.OFF,
   val shuffleEnabled: Boolean = false,
+  val shuffleSeed: Long = DEFAULT_SHUFFLE_SEED,
   val errorMessage: String? = null,
 ) {
   val mediaType: MediaType?
     get() = currentEntry?.media?.mediaType
+
+  companion object {
+    const val DEFAULT_SHUFFLE_SEED = 0x51A0_2026L
+  }
 }
 
 /**
  * Unified playback engine contract shared across Audio and Video media items.
- * Backed by an in-memory session state holder in M1.1 and Media3 ExoPlayer in M4.
+ * Backed by queue/state preparation in M1.1-M3 and Media3 ExoPlayer in M4.
  */
 interface PlaybackController {
   val session: StateFlow<PlaybackSessionSnapshot>
@@ -60,7 +65,7 @@ interface PlaybackController {
 
   fun setRepeatMode(mode: RepeatMode)
 
-  fun setShuffleEnabled(enabled: Boolean)
+  fun setShuffleEnabled(enabled: Boolean, seed: Long? = null)
 
   fun release()
 }
@@ -141,9 +146,15 @@ class SessionPlaybackController : PlaybackController {
   override fun skipNext() {
     _session.update { prev ->
       val currentId = prev.currentEntry?.entry?.id ?: return@update prev
-      val idx = prev.queue.indexOfFirst { it.entry.id == currentId }
-      if (idx == -1 || idx + 1 >= prev.queue.size) return@update prev
-      val next = prev.queue[idx + 1]
+      val next =
+        QueueOrderPlanner.nextEntry(
+          canonicalQueue = prev.queue,
+          currentEntryId = currentId,
+          shuffleEnabled = prev.shuffleEnabled,
+          repeatMode = prev.repeatMode,
+          shuffleSeed = prev.shuffleSeed,
+          isAutoAdvance = false,
+        ) ?: return@update prev
       prev.copy(currentEntry = next, positionMs = 0L, durationMs = next.media.duration)
     }
   }
@@ -151,9 +162,14 @@ class SessionPlaybackController : PlaybackController {
   override fun skipPrevious() {
     _session.update { prev ->
       val currentId = prev.currentEntry?.entry?.id ?: return@update prev
-      val idx = prev.queue.indexOfFirst { it.entry.id == currentId }
-      if (idx <= 0) return@update prev
-      val previous = prev.queue[idx - 1]
+      val previous =
+        QueueOrderPlanner.previousEntry(
+          canonicalQueue = prev.queue,
+          currentEntryId = currentId,
+          shuffleEnabled = prev.shuffleEnabled,
+          repeatMode = prev.repeatMode,
+          shuffleSeed = prev.shuffleSeed,
+        ) ?: return@update prev
       prev.copy(currentEntry = previous, positionMs = 0L, durationMs = previous.media.duration)
     }
   }
@@ -166,8 +182,13 @@ class SessionPlaybackController : PlaybackController {
     _session.update { it.copy(repeatMode = mode) }
   }
 
-  override fun setShuffleEnabled(enabled: Boolean) {
-    _session.update { it.copy(shuffleEnabled = enabled) }
+  override fun setShuffleEnabled(enabled: Boolean, seed: Long?) {
+    _session.update { prev ->
+      prev.copy(
+        shuffleEnabled = enabled,
+        shuffleSeed = seed ?: prev.shuffleSeed,
+      )
+    }
   }
 
   override fun release() {

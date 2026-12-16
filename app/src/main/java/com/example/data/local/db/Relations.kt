@@ -31,3 +31,9 @@ data class HistoryWithMedia(
   @Embedded val history: PlaybackHistoryEntity,
   @Relation(parentColumn = "media_id", entityColumn = "id") val media: MediaItemEntity,
 )
+
+data class PlaylistThumbnailRow(
+  @ColumnInfo(name = "playlist_id") val playlistId: Long,
+  @ColumnInfo(name = "thumbnail_path") val thumbnailPath: String?,
+  @ColumnInfo(name = "media_type") val mediaType: MediaType,
+)

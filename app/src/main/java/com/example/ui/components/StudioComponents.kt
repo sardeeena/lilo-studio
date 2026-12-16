@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -224,9 +224,8 @@ fun MiniPlayerBar(
   currentItem: QueueEntryWithMedia,
   queueIndex: Int,
   queueSize: Int,
-  isPlaying: Boolean,
   progressFraction: Float,
-  onTogglePlayPause: () -> Unit,
+  onOpenQueue: () -> Unit,
   onPrevious: () -> Unit,
   onNext: () -> Unit,
   modifier: Modifier = Modifier,
@@ -237,7 +236,7 @@ fun MiniPlayerBar(
     if (currentItem.media.mediaType == MediaType.AUDIO) "Audio" else "Video"
 
   Surface(
-    modifier = modifier.fillMaxWidth().testTag("mini_player_bar"),
+    modifier = modifier.fillMaxWidth().testTag("mini_player_bar").clickable(onClick = onOpenQueue),
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
     tonalElevation = 6.dp,
     shadowElevation = 6.dp,
@@ -276,7 +275,7 @@ fun MiniPlayerBar(
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = "$subtitlePrefix · Queue ${queueIndex + 1} of $queueSize",
+            text = "$subtitlePrefix · Queue ${queueIndex + 1} of $queueSize (M4 Playback)",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -291,13 +290,14 @@ fun MiniPlayerBar(
           )
         }
         IconButton(
-          onClick = onTogglePlayPause,
+          onClick = {},
+          enabled = false,
           modifier = Modifier.testTag("mini_player_play_pause"),
         ) {
           Icon(
-            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-            contentDescription = stringResource(R.string.cd_mini_player_play_pause),
-            tint = MaterialTheme.colorScheme.primary,
+            imageVector = Icons.Filled.PlayArrow,
+            contentDescription = "Playback activates in Milestone 4",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
           )
         }
         IconButton(

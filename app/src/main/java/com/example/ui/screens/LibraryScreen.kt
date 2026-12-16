@@ -1,9 +1,12 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Clear
@@ -31,13 +36,17 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Queue
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -54,6 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,9 +81,13 @@ import com.example.data.local.db.MediaFolderEntity
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
 import com.example.data.media.ScanProgress
+import com.example.data.repository.PlaylistMutationResult
 import com.example.ui.MainUiState
+import com.example.ui.components.AddToPlaylistSheet
 import com.example.ui.components.LiloStudioTopHeader
 import com.example.ui.components.MediaThumbnailBox
+import com.example.ui.components.SelectionActionToolbar
+import com.example.ui.components.SelectionIndicatorIcon
 import com.example.ui.components.StudioEmptyState
 import com.example.ui.components.formatDuration
 import com.example.ui.components.formatFileSize
@@ -94,6 +108,11 @@ fun LibraryScreen(
   onRemoveFolder: (Long) -> Unit,
   onToggleFavorite: (Long) -> Unit,
   onLoadThumbnail: suspend (String) -> ImageBitmap?,
+  onAppendMediaToPlaylist: (playlistId: Long, mediaIds: List<Long>) -> Unit,
+  onCreatePlaylistAndAdd: suspend (name: String, mediaIds: List<Long>) -> PlaylistMutationResult,
+  onAddToQueue: (mediaIds: List<Long>) -> Unit,
+  onPlayNext: (mediaIds: List<Long>) -> Unit,
+  onOpenQueue: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val folderPickerLauncher =
@@ -118,6 +137,22 @@ fun LibraryScreen(
     }
 
   var inspectedItem by remember { mutableStateOf<MediaItemEntity?>(null) }
+  var selectedMediaIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+  var addToPlaylistMediaIds by remember { mutableStateOf<List<Long>?>(null) }
+
+  LaunchedEffect(uiState.mediaItems) {
+    val validIds = uiState.mediaItems.mapTo(HashSet()) { it.id }
+    val pruned = selectedMediaIds.intersect(validIds)
+    if (pruned != selectedMediaIds) {
+      selectedMediaIds = pruned
+    }
+  }
+
+  BackHandler(enabled = selectedMediaIds.isNotEmpty()) {
+    selectedMediaIds = emptySet()
+  }
+
+  val isSelectionMode = selectedMediaIds.isNotEmpty()
 
   Column(modifier = modifier.fillMaxSize().testTag("screen_library")) {
     LiloStudioTopHeader(
@@ -178,6 +213,18 @@ fun LibraryScreen(
                 Spacer(modifier = Modifier.size(6.dp))
                 Text("Rescan")
               }
+            }
+            OutlinedButton(
+              onClick = onOpenQueue,
+              modifier = Modifier.testTag("library_open_queue_btn"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.Queue,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.size(6.dp))
+              Text("Queue (${uiState.queue.size})")
             }
           }
         }
@@ -291,6 +338,72 @@ fun LibraryScreen(
         }
       }
 
+      if (uiState.filteredMediaItems.isNotEmpty() && !isSelectionMode) {
+        item {
+          Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              FilledTonalButton(
+                onClick = {
+                  addToPlaylistMediaIds = uiState.filteredMediaItems.map { it.id }
+                },
+                modifier = Modifier.testTag("library_add_all_matching_playlist_btn"),
+              ) {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Add All (${uiState.filteredMediaItems.size}) to Playlist")
+              }
+              OutlinedButton(
+                onClick = { onAddToQueue(uiState.filteredMediaItems.map { it.id }) },
+                modifier = Modifier.testTag("library_add_all_matching_queue_btn"),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.Queue,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Queue All")
+              }
+            }
+          }
+        }
+      }
+
+      if (isSelectionMode) {
+        item {
+          Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
+            val selectedOrdered =
+              uiState.filteredMediaItems.filter { it.id in selectedMediaIds }.map { it.id }
+            SelectionActionToolbar(
+              selectedCount = selectedMediaIds.size,
+              totalCount = uiState.filteredMediaItems.size,
+              onSelectAll = {
+                selectedMediaIds = uiState.filteredMediaItems.mapTo(HashSet()) { it.id }
+              },
+              onClearSelection = { selectedMediaIds = emptySet() },
+              onPlayNext = {
+                onPlayNext(selectedOrdered)
+                selectedMediaIds = emptySet()
+              },
+              onAddToQueue = {
+                onAddToQueue(selectedOrdered)
+                selectedMediaIds = emptySet()
+              },
+              onAddToPlaylist = {
+                addToPlaylistMediaIds = selectedOrdered
+              },
+            )
+          }
+        }
+      }
+
       if (uiState.isLibraryLoading) {
         item {
           Box(
@@ -335,13 +448,30 @@ fun LibraryScreen(
         }
       } else {
         items(uiState.filteredMediaItems, key = { it.id }) { item ->
+          val isSelected = item.id in selectedMediaIds
           Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
             MediaLibraryRow(
               item = item,
               isFavorite = uiState.favoriteMediaIds.contains(item.id),
+              isSelected = isSelected,
+              isSelectionMode = isSelectionMode,
               onToggleFavorite = { onToggleFavorite(item.id) },
               onLoadThumbnail = onLoadThumbnail,
-              onInspect = { inspectedItem = item },
+              onTap = {
+                if (isSelectionMode) {
+                  selectedMediaIds =
+                    if (isSelected) selectedMediaIds - item.id else selectedMediaIds + item.id
+                } else {
+                  inspectedItem = item
+                }
+              },
+              onLongPress = {
+                selectedMediaIds =
+                  if (isSelected) selectedMediaIds - item.id else selectedMediaIds + item.id
+              },
+              onAddToPlaylist = { addToPlaylistMediaIds = listOf(item.id) },
+              onAddToQueue = { onAddToQueue(listOf(item.id)) },
+              onPlayNext = { onPlayNext(listOf(item.id)) },
             )
           }
         }
@@ -359,6 +489,18 @@ fun LibraryScreen(
         item = activeInspection,
         isFavorite = uiState.favoriteMediaIds.contains(activeInspection.id),
         onToggleFavorite = { onToggleFavorite(activeInspection.id) },
+        onAddToPlaylist = {
+          inspectedItem = null
+          addToPlaylistMediaIds = listOf(activeInspection.id)
+        },
+        onAddToQueue = {
+          inspectedItem = null
+          onAddToQueue(listOf(activeInspection.id))
+        },
+        onPlayNext = {
+          inspectedItem = null
+          onPlayNext(listOf(activeInspection.id))
+        },
         onReconnectDocument = {
           inspectedItem = null
           reconnectDocumentLauncher.launch(arrayOf("audio/*", "video/*"))
@@ -369,6 +511,27 @@ fun LibraryScreen(
         },
       )
     }
+  }
+
+  addToPlaylistMediaIds?.let { mediaIds ->
+    AddToPlaylistSheet(
+      mediaIds = mediaIds,
+      playlists = uiState.playlists,
+      thumbnailsByPlaylist = uiState.playlistThumbnails,
+      loadThumbnail = onLoadThumbnail,
+      onDismiss = { addToPlaylistMediaIds = null },
+      onSelectExistingPlaylist = { playlistId ->
+        onAppendMediaToPlaylist(playlistId, mediaIds)
+        selectedMediaIds = emptySet()
+      },
+      onCreatePlaylistAndAdd = { name, ids ->
+        val res = onCreatePlaylistAndAdd(name, ids)
+        if (res is PlaylistMutationResult.Success) {
+          selectedMediaIds = emptySet()
+        }
+        res
+      },
+    )
   }
 }
 
@@ -388,7 +551,7 @@ private fun ScanProgressCard(
         MaterialTheme.colorScheme.surfaceContainerHigh
       },
     border =
-      androidx.compose.foundation.BorderStroke(
+      BorderStroke(
         width = 1.dp,
         color =
           if (hasError && !progress.isScanning) {
@@ -478,11 +641,7 @@ private fun SavedFoldersCard(
     modifier = Modifier.fillMaxWidth().testTag("library_folders_card"),
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surfaceContainer,
-    border =
-      androidx.compose.foundation.BorderStroke(
-        width = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant,
-      ),
+    border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant),
   ) {
     Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
       Text(
@@ -553,14 +712,22 @@ private fun SavedFoldersCard(
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MediaLibraryRow(
   item: MediaItemEntity,
   isFavorite: Boolean,
+  isSelected: Boolean,
+  isSelectionMode: Boolean,
   onToggleFavorite: () -> Unit,
   onLoadThumbnail: suspend (String) -> ImageBitmap?,
-  onInspect: () -> Unit,
+  onTap: () -> Unit,
+  onLongPress: () -> Unit,
+  onAddToPlaylist: () -> Unit,
+  onAddToQueue: () -> Unit,
+  onPlayNext: () -> Unit,
 ) {
+  var menuExpanded by remember { mutableStateOf(false) }
   val title = item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName
   val subtitle =
     if (item.mediaType == MediaType.AUDIO) {
@@ -576,25 +743,34 @@ private fun MediaLibraryRow(
     modifier =
       Modifier.fillMaxWidth()
         .testTag("library_media_row_${item.id}")
-        .clickable(onClick = onInspect),
+        .combinedClickable(
+          onClick = onTap,
+          onLongClick = onLongPress,
+        ),
     shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surfaceContainer,
+    color =
+      if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+      else MaterialTheme.colorScheme.surfaceContainer,
     border =
-      androidx.compose.foundation.BorderStroke(
-        width = 1.dp,
+      BorderStroke(
+        width = if (isSelected) 2.dp else 1.dp,
         color =
-          if (item.availabilityStatus == MediaAvailability.AVAILABLE) {
-            MaterialTheme.colorScheme.outlineVariant
-          } else {
-            MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+          when {
+            isSelected -> MaterialTheme.colorScheme.primary
+            item.availabilityStatus != MediaAvailability.AVAILABLE ->
+              MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+            else -> MaterialTheme.colorScheme.outlineVariant
           },
       ),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+      modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+      if (isSelectionMode) {
+        SelectionIndicatorIcon(selected = isSelected)
+      }
       MediaThumbnailBox(
         thumbnailPath = item.thumbnailPath,
         mediaType = item.mediaType,
@@ -643,15 +819,61 @@ private fun MediaLibraryRow(
             else MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
+      Box {
+        IconButton(
+          onClick = { menuExpanded = true },
+          modifier = Modifier.testTag("library_media_menu_${item.id}"),
+        ) {
+          Icon(Icons.Filled.MoreVert, contentDescription = "More actions for $title")
+        }
+        DropdownMenu(
+          expanded = menuExpanded,
+          onDismissRequest = { menuExpanded = false },
+        ) {
+          DropdownMenuItem(
+            text = { Text("Add to Playlist") },
+            onClick = {
+              menuExpanded = false
+              onAddToPlaylist()
+            },
+          )
+          DropdownMenuItem(
+            text = { Text("Add to Queue") },
+            onClick = {
+              menuExpanded = false
+              onAddToQueue()
+            },
+          )
+          DropdownMenuItem(
+            text = { Text("Play Next in Queue") },
+            onClick = {
+              menuExpanded = false
+              onPlayNext()
+            },
+          )
+          HorizontalDivider()
+          DropdownMenuItem(
+            text = { Text("Select") },
+            onClick = {
+              menuExpanded = false
+              onLongPress()
+            },
+          )
+        }
+      }
     }
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MediaMetadataSheet(
   item: MediaItemEntity,
   isFavorite: Boolean,
   onToggleFavorite: () -> Unit,
+  onAddToPlaylist: () -> Unit,
+  onAddToQueue: () -> Unit,
+  onPlayNext: () -> Unit,
   onReconnectDocument: () -> Unit,
   onReconnectFolder: () -> Unit,
 ) {
@@ -693,21 +915,27 @@ private fun MediaMetadataSheet(
     MetadataRow("Date Added", dateStr)
 
     Spacer(modifier = Modifier.height(8.dp))
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      FilledTonalButton(
-        onClick = onToggleFavorite,
-        modifier = Modifier.weight(1f),
-      ) {
+      Button(onClick = onAddToPlaylist) {
+        Text("Add to Playlist")
+      }
+      FilledTonalButton(onClick = onAddToQueue) {
+        Text("Add to Queue")
+      }
+      OutlinedButton(onClick = onPlayNext) {
+        Text("Play Next")
+      }
+      FilledTonalButton(onClick = onToggleFavorite) {
         Icon(
           imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
           contentDescription = null,
           modifier = Modifier.size(18.dp),
         )
         Spacer(modifier = Modifier.size(6.dp))
-        Text(if (isFavorite) "Favorited" else "Add Favorite")
+        Text(if (isFavorite) "Favorited" else "Favorite")
       }
       if (item.availabilityStatus == MediaAvailability.PERMISSION_REVOKED ||
         item.availabilityStatus == MediaAvailability.MISSING
@@ -715,7 +943,6 @@ private fun MediaMetadataSheet(
         Button(
           onClick =
             if (item.sourceTreeUri != null) onReconnectFolder else onReconnectDocument,
-          modifier = Modifier.weight(1f),
         ) {
           Text("Reconnect")
         }

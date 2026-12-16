@@ -15,7 +15,11 @@ import com.example.data.local.db.MediaFolderEntity
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
 import com.example.data.local.db.PlaybackStateEntity
+import com.example.data.local.db.PlaylistEntity
+import com.example.data.local.db.PlaylistEntryEntity
+import com.example.data.local.db.PlaylistEntryWithMedia
 import com.example.data.local.db.PlaylistSummary
+import com.example.data.local.db.PlaylistThumbnailRow
 import com.example.data.local.db.QueueEntryWithMedia
 import com.example.data.local.db.RepeatMode
 import com.example.data.media.ScanProgress
@@ -24,10 +28,14 @@ import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.LibraryRepository
 import com.example.data.repository.PlaybackRepository
+import com.example.data.repository.PlaylistMutationResult
 import com.example.data.repository.PlaylistRepository
 import com.example.di.AppContainer
 import com.example.playback.PlaybackController
+import com.example.playback.PlaybackSessionSnapshot
 import com.example.playback.PlaybackStatus
+import com.example.playback.QueueOrderPlanner
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,14 +56,18 @@ data class MainUiState(
   val isLibraryLoading: Boolean = true,
   val recentlyAdded: List<MediaItemEntity> = emptyList(),
   val playlists: List<PlaylistSummary> = emptyList(),
+  val playlistThumbnails: Map<Long, List<PlaylistThumbnailRow>> = emptyMap(),
   val favorites: List<FavoriteWithMedia> = emptyList(),
   val favoriteMediaIds: Set<Long> = emptySet(),
   val history: List<HistoryWithMedia> = emptyList(),
   val continueWatching: List<HistoryWithMedia> = emptyList(),
   val recentlyPlayed: List<HistoryWithMedia> = emptyList(),
   val queue: List<QueueEntryWithMedia> = emptyList(),
+  val plannedQueue: List<QueueEntryWithMedia> = emptyList(),
   val playbackState: PlaybackStateEntity = PlaybackStateEntity(),
+  val shuffleSeed: Long = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED,
   val isPlaying: Boolean = false,
+  val statusMessage: String? = null,
 ) {
   val audioCount: Int
     get() = mediaItems.count { it.mediaType == MediaType.AUDIO }
@@ -85,6 +97,8 @@ class MainViewModel(
   private val libraryQueryState = MutableStateFlow("")
   private val librarySortState = MutableStateFlow(LibrarySortOption.DATE_ADDED)
   private val sortAscendingState = MutableStateFlow(false)
+  private val shuffleSeedState = MutableStateFlow(PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED)
+  private val statusMessageState = MutableStateFlow<String?>(null)
 
   private val libraryControlsFlow =
     combine(
@@ -102,18 +116,19 @@ class MainViewModel(
       libraryRepository.recentlyAdded,
       libraryRepository.folders,
       playlistRepository.playlistSummaries,
-      libraryRepository.favorites,
-    ) { media, recent, folders, playlists, favorites ->
-      LibraryCoreBundle(media, recent, folders, playlists, favorites)
+      playlistRepository.playlistThumbnails,
+    ) { media, recent, folders, playlists, thumbs ->
+      LibraryCoreBundle(media, recent, folders, playlists, thumbs)
     }
 
-  private val historyBundleFlow =
+  private val userCollectionsFlow =
     combine(
+      libraryRepository.favorites,
       libraryRepository.history,
       libraryRepository.continueWatching,
       libraryRepository.recentlyPlayed,
-    ) { history, continueWatching, recentlyPlayed ->
-      HistoryBundle(history, continueWatching, recentlyPlayed)
+    ) { favorites, history, continueWatching, recentlyPlayed ->
+      UserCollectionsBundle(favorites, history, continueWatching, recentlyPlayed)
     }
 
   private val playbackBundleFlow =
@@ -121,15 +136,19 @@ class MainViewModel(
       playbackRepository.queue,
       playbackRepository.playbackState,
       playbackController.session,
-    ) { queue, playbackState, session ->
+      shuffleSeedState,
+    ) { queue, playbackState, session, seed ->
       playbackController.bindQueue(
         queue = queue,
         currentEntryId = playbackState.currentEntryId,
         positionMs = playbackState.currentPosition,
       )
+      playbackController.setRepeatMode(playbackState.repeatMode)
+      playbackController.setShuffleEnabled(playbackState.shuffleEnabled, seed)
       PlaybackBundle(
         queue = queue,
         playbackState = playbackState,
+        shuffleSeed = seed,
         isPlaying = session.status == PlaybackStatus.PLAYING,
       )
     }
@@ -142,11 +161,19 @@ class MainViewModel(
       preferencesRepository.userPreferences,
       libraryCoreFlow,
       libraryControlsFlow,
-      historyBundleFlow,
-      combine(playbackBundleFlow, scanProgressFlow) { playback, scan -> playback to scan },
-    ) { prefs, lib, controls, hist, playbackAndScan ->
-      val (playback, scan) = playbackAndScan
+      userCollectionsFlow,
+      combine(playbackBundleFlow, scanProgressFlow, statusMessageState) { playback, scan, status ->
+        Triple(playback, scan, status)
+      },
+    ) { prefs, lib, controls, collections, (playback, scan, statusMsg) ->
       val filtered = applyFilterAndSort(lib.mediaItems, controls)
+      val planned =
+        QueueOrderPlanner.buildEffectiveOrder(
+          canonicalQueue = playback.queue,
+          currentEntryId = playback.playbackState.currentEntryId,
+          shuffleEnabled = playback.playbackState.shuffleEnabled,
+          shuffleSeed = playback.shuffleSeed,
+        )
       MainUiState(
         preferences = prefs,
         mediaItems = lib.mediaItems,
@@ -160,14 +187,18 @@ class MainViewModel(
         isLibraryLoading = false,
         recentlyAdded = lib.recentlyAdded,
         playlists = lib.playlists,
-        favorites = lib.favorites,
-        favoriteMediaIds = lib.favorites.mapTo(HashSet()) { it.media.id },
-        history = hist.history,
-        continueWatching = hist.continueWatching,
-        recentlyPlayed = hist.recentlyPlayed,
+        playlistThumbnails = lib.playlistThumbnails,
+        favorites = collections.favorites,
+        favoriteMediaIds = collections.favorites.mapTo(HashSet()) { it.media.id },
+        history = collections.history,
+        continueWatching = collections.continueWatching,
+        recentlyPlayed = collections.recentlyPlayed,
         queue = playback.queue,
+        plannedQueue = planned,
         playbackState = playback.playbackState,
+        shuffleSeed = playback.shuffleSeed,
         isPlaying = playback.isPlaying,
+        statusMessage = statusMsg,
       )
     }
       .stateIn(
@@ -216,6 +247,10 @@ class MainViewModel(
     }
   }
 
+  fun dismissStatusMessage() {
+    statusMessageState.value = null
+  }
+
   fun setLibraryFilter(filter: LibraryMediaFilter) {
     libraryFilterState.value = filter
   }
@@ -261,6 +296,225 @@ class MainViewModel(
   suspend fun loadThumbnail(path: String): ImageBitmap? =
     libraryRepository.loadThumbnailBitmap(path)
 
+  // --- M3 Playlist CRUD & Reordering ---
+
+  fun observePlaylist(playlistId: Long): Flow<PlaylistEntity?> =
+    playlistRepository.observePlaylist(playlistId)
+
+  fun observePlaylistEntries(playlistId: Long): Flow<List<PlaylistEntryWithMedia>> =
+    playlistRepository.observePlaylistEntries(playlistId)
+
+  suspend fun createPlaylist(
+    name: String,
+    mediaIds: List<Long> = emptyList(),
+  ): PlaylistMutationResult {
+    val result = playlistRepository.createPlaylist(rawName = name, mediaIds = mediaIds)
+    if (result is PlaylistMutationResult.Success) {
+      statusMessageState.value =
+        if (mediaIds.isEmpty()) "Playlist created"
+        else "Created playlist with ${mediaIds.size} item${if (mediaIds.size == 1) "" else "s"}"
+    }
+    return result
+  }
+
+  suspend fun renamePlaylist(playlistId: Long, newName: String): PlaylistMutationResult {
+    val result = playlistRepository.renamePlaylist(playlistId = playlistId, newName = newName)
+    if (result is PlaylistMutationResult.Success) {
+      statusMessageState.value = "Playlist renamed"
+    }
+    return result
+  }
+
+  fun duplicatePlaylist(playlistId: Long) {
+    viewModelScope.launch {
+      val createdId = playlistRepository.duplicatePlaylist(playlistId)
+      if (createdId != null) {
+        statusMessageState.value = "Playlist duplicated"
+      }
+    }
+  }
+
+  fun clearPlaylist(playlistId: Long) {
+    viewModelScope.launch {
+      playlistRepository.clearPlaylist(playlistId)
+      statusMessageState.value = "Playlist cleared"
+    }
+  }
+
+  fun deletePlaylist(playlistId: Long) {
+    viewModelScope.launch {
+      playlistRepository.deletePlaylist(playlistId)
+      statusMessageState.value = "Playlist deleted"
+    }
+  }
+
+  fun appendMediaToPlaylist(playlistId: Long, mediaIds: List<Long>) {
+    if (mediaIds.isEmpty()) return
+    viewModelScope.launch {
+      playlistRepository.appendMedia(playlistId = playlistId, mediaIds = mediaIds)
+      statusMessageState.value =
+        "Added ${mediaIds.size} item${if (mediaIds.size == 1) "" else "s"} to playlist"
+    }
+  }
+
+  fun removePlaylistEntries(playlistId: Long, entryIds: Set<Long>) {
+    if (entryIds.isEmpty()) return
+    viewModelScope.launch {
+      playlistRepository.removeEntries(playlistId = playlistId, entryIds = entryIds)
+      statusMessageState.value =
+        "Removed ${entryIds.size} entr${if (entryIds.size == 1) "y" else "ies"}"
+    }
+  }
+
+  fun commitPlaylistOrder(playlistId: Long, orderedEntryIds: List<Long>) {
+    viewModelScope.launch {
+      playlistRepository.reorderEntries(playlistId = playlistId, orderedEntryIds = orderedEntryIds)
+    }
+  }
+
+  fun updatePlaylistPlaybackPrefs(
+    playlistId: Long,
+    repeatMode: RepeatMode,
+    shufflePreference: Boolean,
+  ) {
+    viewModelScope.launch {
+      playlistRepository.updatePlaylistPlaybackPrefs(
+        playlistId = playlistId,
+        repeatMode = repeatMode,
+        shufflePreference = shufflePreference,
+      )
+    }
+  }
+
+  // --- M3 Separate Playback Queue Operations ---
+
+  fun appendMediaToQueue(mediaIds: List<Long>) {
+    if (mediaIds.isEmpty()) return
+    viewModelScope.launch {
+      playbackRepository.appendMedia(mediaIds)
+      statusMessageState.value =
+        "Added ${mediaIds.size} item${if (mediaIds.size == 1) "" else "s"} to queue"
+    }
+  }
+
+  fun playNextMedia(mediaIds: List<Long>) {
+    if (mediaIds.isEmpty()) return
+    viewModelScope.launch {
+      playbackRepository.playNextMedia(mediaIds)
+      statusMessageState.value =
+        "Queued ${mediaIds.size} item${if (mediaIds.size == 1) "" else "s"} to play next"
+    }
+  }
+
+  fun appendPlaylistToQueue(playlistId: Long) {
+    viewModelScope.launch {
+      val entries = playlistRepository.getPlaylistEntriesSync(playlistId)
+      if (entries.isNotEmpty()) {
+        playbackRepository.appendPlaylistEntries(entries = entries, activePlaylistId = playlistId)
+        statusMessageState.value = "Added ${entries.size} playlist entries to queue"
+      }
+    }
+  }
+
+  fun playPlaylistNext(playlistId: Long) {
+    viewModelScope.launch {
+      val entries = playlistRepository.getPlaylistEntriesSync(playlistId)
+      if (entries.isNotEmpty()) {
+        playbackRepository.playNextPlaylistEntries(entries)
+        statusMessageState.value = "Queued ${entries.size} playlist entries next"
+      }
+    }
+  }
+
+  fun appendPlaylistEntriesToQueue(entries: List<PlaylistEntryEntity>, activePlaylistId: Long? = null) {
+    if (entries.isEmpty()) return
+    viewModelScope.launch {
+      playbackRepository.appendPlaylistEntries(entries = entries, activePlaylistId = activePlaylistId)
+      statusMessageState.value =
+        "Added ${entries.size} entr${if (entries.size == 1) "y" else "ies"} to queue"
+    }
+  }
+
+  fun replaceQueueWithPlaylist(playlistId: Long, entries: List<PlaylistEntryEntity>, startIndex: Int = 0) {
+    if (entries.isEmpty()) return
+    viewModelScope.launch {
+      playbackRepository.replaceWithPlaylistEntries(
+        playlistId = playlistId,
+        entries = entries,
+        startIndex = startIndex,
+      )
+      statusMessageState.value = "Loaded playlist into queue (${entries.size} entries)"
+    }
+  }
+
+  fun playNextPlaylistEntries(entries: List<PlaylistEntryEntity>) {
+    if (entries.isEmpty()) return
+    viewModelScope.launch {
+      playbackRepository.playNextPlaylistEntries(entries)
+      statusMessageState.value =
+        "Queued ${entries.size} entr${if (entries.size == 1) "" else "ies"} next"
+    }
+  }
+
+  fun removeQueueEntries(queueEntryIds: Set<Long>) {
+    if (queueEntryIds.isEmpty()) return
+    viewModelScope.launch {
+      playbackRepository.removeQueueEntries(queueEntryIds)
+      statusMessageState.value = "Removed from queue"
+    }
+  }
+
+  fun duplicateQueueEntries(queueEntryIds: Set<Long>) {
+    if (queueEntryIds.isEmpty()) return
+    viewModelScope.launch {
+      playbackRepository.duplicateQueueEntries(queueEntryIds)
+      statusMessageState.value = "Duplicated queue entr${if (queueEntryIds.size == 1) "y" else "ies"}"
+    }
+  }
+
+  fun commitQueueOrder(orderedQueueIds: List<Long>) {
+    viewModelScope.launch {
+      playbackRepository.reorderQueue(orderedQueueIds)
+    }
+  }
+
+  fun clearQueue() {
+    viewModelScope.launch {
+      playbackRepository.clearQueue()
+      statusMessageState.value = "Queue cleared"
+    }
+  }
+
+  fun selectCurrentQueueEntry(queueEntryId: Long) {
+    viewModelScope.launch {
+      playbackRepository.setCurrentQueueEntry(queueEntryId)
+    }
+  }
+
+  fun toggleQueueShuffle() {
+    val nextEnabled = !uiState.value.playbackState.shuffleEnabled
+    if (nextEnabled) {
+      shuffleSeedState.value = shuffleSeedState.value + 1L
+    }
+    viewModelScope.launch {
+      playbackRepository.setShuffleEnabled(nextEnabled)
+    }
+  }
+
+  fun cycleQueueRepeatMode() {
+    val nextMode =
+      when (uiState.value.playbackState.repeatMode) {
+        RepeatMode.OFF -> RepeatMode.ONE
+        RepeatMode.ONE -> RepeatMode.ALL
+        RepeatMode.ALL -> RepeatMode.OFF
+      }
+    viewModelScope.launch {
+      playbackRepository.setRepeatMode(nextMode)
+    }
+  }
+
+  // --- Preferences & M4 Prepared Controls ---
+
   fun setThemeMode(mode: ThemeMode) {
     viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
   }
@@ -274,11 +528,17 @@ class MainViewModel(
   }
 
   fun setRepeatPreference(mode: RepeatMode) {
-    viewModelScope.launch { preferencesRepository.setRepeatPreference(mode) }
+    viewModelScope.launch {
+      preferencesRepository.setRepeatPreference(mode)
+      playbackRepository.setRepeatMode(mode)
+    }
   }
 
   fun setShufflePreference(enabled: Boolean) {
-    viewModelScope.launch { preferencesRepository.setShufflePreference(enabled) }
+    viewModelScope.launch {
+      preferencesRepository.setShufflePreference(enabled)
+      playbackRepository.setShuffleEnabled(enabled)
+    }
   }
 
   fun setSubtitlesEnabled(enabled: Boolean) {
@@ -301,16 +561,31 @@ class MainViewModel(
     viewModelScope.launch { preferencesRepository.setAutoPlayNext(enabled) }
   }
 
-  fun toggleMiniPlayerPlayPause() {
-    playbackController.togglePlayPause()
-  }
-
   fun skipNextInQueue() {
-    playbackController.skipNext()
+    val state = uiState.value
+    val next =
+      QueueOrderPlanner.nextEntry(
+        canonicalQueue = state.queue,
+        currentEntryId = state.playbackState.currentEntryId,
+        shuffleEnabled = state.playbackState.shuffleEnabled,
+        repeatMode = state.playbackState.repeatMode,
+        shuffleSeed = state.shuffleSeed,
+        isAutoAdvance = false,
+      ) ?: return
+    viewModelScope.launch { playbackRepository.setCurrentQueueEntry(next.entry.id) }
   }
 
   fun skipPreviousInQueue() {
-    playbackController.skipPrevious()
+    val state = uiState.value
+    val prev =
+      QueueOrderPlanner.previousEntry(
+        canonicalQueue = state.queue,
+        currentEntryId = state.playbackState.currentEntryId,
+        shuffleEnabled = state.playbackState.shuffleEnabled,
+        repeatMode = state.playbackState.repeatMode,
+        shuffleSeed = state.shuffleSeed,
+      ) ?: return
+    viewModelScope.launch { playbackRepository.setCurrentQueueEntry(prev.entry.id) }
   }
 
   private data class LibraryControls(
@@ -325,10 +600,11 @@ class MainViewModel(
     val recentlyAdded: List<MediaItemEntity>,
     val folders: List<MediaFolderEntity>,
     val playlists: List<PlaylistSummary>,
-    val favorites: List<FavoriteWithMedia>,
+    val playlistThumbnails: Map<Long, List<PlaylistThumbnailRow>>,
   )
 
-  private data class HistoryBundle(
+  private data class UserCollectionsBundle(
+    val favorites: List<FavoriteWithMedia>,
     val history: List<HistoryWithMedia>,
     val continueWatching: List<HistoryWithMedia>,
     val recentlyPlayed: List<HistoryWithMedia>,
@@ -337,6 +613,7 @@ class MainViewModel(
   private data class PlaybackBundle(
     val queue: List<QueueEntryWithMedia>,
     val playbackState: PlaybackStateEntity,
+    val shuffleSeed: Long,
     val isPlaying: Boolean,
   )
 

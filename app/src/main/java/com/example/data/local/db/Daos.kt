@@ -162,6 +162,24 @@ interface PlaylistDao {
   )
   fun observePlaylistSummaries(): Flow<List<PlaylistSummary>>
 
+  @Query(
+    """
+    SELECT pe.playlist_id AS playlist_id,
+           m.thumbnail_path AS thumbnail_path,
+           m.media_type AS media_type
+    FROM playlist_entries pe
+    INNER JOIN media_items m ON pe.media_id = m.id
+    ORDER BY pe.playlist_id ASC, pe.position ASC
+    """
+  )
+  fun observePlaylistThumbnails(): Flow<List<PlaylistThumbnailRow>>
+
+  @Query("SELECT * FROM playlists ORDER BY updated_at DESC")
+  suspend fun getAllPlaylistsSync(): List<PlaylistEntity>
+
+  @Query("SELECT * FROM playlists WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name)) LIMIT 1")
+  suspend fun findByNameIgnoreCase(name: String): PlaylistEntity?
+
   @Query("SELECT * FROM playlists WHERE id = :playlistId")
   fun observePlaylist(playlistId: Long): Flow<PlaylistEntity?>
 
@@ -187,6 +205,22 @@ interface PlaylistDao {
   @Query("UPDATE playlists SET name = :name, updated_at = :updatedAt WHERE id = :playlistId")
   suspend fun renamePlaylist(playlistId: Long, name: String, updatedAt: Long)
 
+  @Query(
+    """
+    UPDATE playlists
+    SET repeat_mode = :repeatMode,
+        shuffle_preference = :shufflePreference,
+        updated_at = :updatedAt
+    WHERE id = :playlistId
+    """
+  )
+  suspend fun updatePlaylistPlaybackPrefs(
+    playlistId: Long,
+    repeatMode: RepeatMode,
+    shufflePreference: Boolean,
+    updatedAt: Long,
+  )
+
   @Query("UPDATE playlists SET updated_at = :updatedAt WHERE id = :playlistId")
   suspend fun touchPlaylist(playlistId: Long, updatedAt: Long)
 
@@ -205,8 +239,37 @@ interface PlaylistDao {
   @Query("DELETE FROM playlist_entries WHERE id = :entryId")
   suspend fun deleteEntryById(entryId: Long)
 
+  @Query("DELETE FROM playlist_entries WHERE playlist_id = :playlistId AND id IN (:entryIds)")
+  suspend fun deleteEntriesByIds(playlistId: Long, entryIds: List<Long>)
+
   @Query("DELETE FROM playlist_entries WHERE playlist_id = :playlistId")
   suspend fun clearPlaylistEntries(playlistId: Long)
+
+  @Transaction
+  suspend fun clearPlaylistAndTouch(playlistId: Long, updatedAt: Long) {
+    clearPlaylistEntries(playlistId)
+    touchPlaylist(playlistId, updatedAt)
+  }
+
+  @Transaction
+  suspend fun createPlaylistWithMedia(
+    name: String,
+    mediaIds: List<Long>,
+    timestamp: Long,
+  ): Long {
+    val playlistId =
+      insertPlaylist(
+        PlaylistEntity(
+          name = name,
+          createdAt = timestamp,
+          updatedAt = timestamp,
+        )
+      )
+    if (mediaIds.isNotEmpty()) {
+      appendMediaToPlaylist(playlistId = playlistId, mediaIds = mediaIds, timestamp = timestamp)
+    }
+    return playlistId
+  }
 
   @Transaction
   suspend fun appendMediaToPlaylist(
@@ -236,15 +299,36 @@ interface PlaylistDao {
     orderedEntryIds: List<Long>,
     updatedAt: Long,
   ) {
-    orderedEntryIds.forEachIndexed { index, entryId ->
-      updateEntryPosition(entryId = entryId, position = index)
+    val currentEntries = getPlaylistEntriesSync(playlistId)
+    if (currentEntries.isEmpty()) return
+    val currentById = currentEntries.associateBy { it.id }
+    val orderedSet = orderedEntryIds.distinct().filter { it in currentById }
+    val missingTail = currentEntries.filter { it.id !in orderedSet }.map { it.id }
+    val finalOrder = orderedSet + missingTail
+    finalOrder.forEachIndexed { index, entryId ->
+      val currentPos = currentById[entryId]?.position
+      if (currentPos != index) {
+        updateEntryPosition(entryId = entryId, position = index)
+      }
     }
     touchPlaylist(playlistId, updatedAt)
   }
 
   @Transaction
   suspend fun removeEntryAndReindex(playlistId: Long, entryId: Long, updatedAt: Long) {
-    deleteEntryById(entryId)
+    removeEntriesAndReindex(playlistId = playlistId, entryIds = listOf(entryId), updatedAt = updatedAt)
+  }
+
+  @Transaction
+  suspend fun removeEntriesAndReindex(
+    playlistId: Long,
+    entryIds: List<Long>,
+    updatedAt: Long,
+  ) {
+    if (entryIds.isEmpty()) return
+    entryIds.distinct().chunked(500).forEach { chunk ->
+      deleteEntriesByIds(playlistId = playlistId, entryIds = chunk)
+    }
     val remaining = getPlaylistEntriesSync(playlistId)
     remaining.forEachIndexed { index, entry ->
       if (entry.position != index) {
@@ -252,6 +336,39 @@ interface PlaylistDao {
       }
     }
     touchPlaylist(playlistId, updatedAt)
+  }
+
+  @Transaction
+  suspend fun duplicatePlaylist(
+    sourcePlaylistId: Long,
+    newName: String,
+    timestamp: Long,
+  ): Long? {
+    val source = getPlaylistById(sourcePlaylistId) ?: return null
+    val sourceEntries = getPlaylistEntriesSync(sourcePlaylistId)
+    val newPlaylistId =
+      insertPlaylist(
+        PlaylistEntity(
+          name = newName,
+          createdAt = timestamp,
+          updatedAt = timestamp,
+          repeatMode = source.repeatMode,
+          shufflePreference = source.shufflePreference,
+        )
+      )
+    if (sourceEntries.isNotEmpty()) {
+      val copied =
+        sourceEntries.mapIndexed { index, entry ->
+          PlaylistEntryEntity(
+            playlistId = newPlaylistId,
+            mediaId = entry.mediaId,
+            position = index,
+            addedAt = timestamp,
+          )
+        }
+      insertEntries(copied)
+    }
+    return newPlaylistId
   }
 }
 
@@ -274,6 +391,9 @@ interface PlaybackStateDao {
   @Query("SELECT * FROM queue_entries ORDER BY position ASC")
   suspend fun getQueueSync(): List<QueueEntryEntity>
 
+  @Query("SELECT COALESCE(MAX(position), -1) FROM queue_entries")
+  suspend fun getMaxQueuePosition(): Int
+
   @Insert
   suspend fun insertQueueEntries(entries: List<QueueEntryEntity>): List<Long>
 
@@ -282,6 +402,9 @@ interface PlaybackStateDao {
 
   @Query("DELETE FROM queue_entries WHERE id = :queueEntryId")
   suspend fun deleteQueueEntry(queueEntryId: Long)
+
+  @Query("DELETE FROM queue_entries WHERE id IN (:queueEntryIds)")
+  suspend fun deleteQueueEntriesByIds(queueEntryIds: List<Long>)
 
   @Query("DELETE FROM queue_entries")
   suspend fun clearQueue()
@@ -292,6 +415,205 @@ interface PlaybackStateDao {
     if (entries.isNotEmpty()) {
       insertQueueEntries(entries)
     }
+  }
+
+  @Transaction
+  suspend fun appendQueueItems(
+    items: List<Pair<Long, Long?>>,
+    timestamp: Long,
+  ): List<Long> {
+    if (items.isEmpty()) return emptyList()
+    var nextPosition = getMaxQueuePosition() + 1
+    val entities =
+      items.map { (mediaId, sourcePlaylistEntryId) ->
+        QueueEntryEntity(
+          mediaId = mediaId,
+          sourcePlaylistEntryId = sourcePlaylistEntryId,
+          position = nextPosition++,
+          addedAt = timestamp,
+        )
+      }
+    val insertedIds = insertQueueEntries(entities)
+    val state = getPlaybackState() ?: PlaybackStateEntity()
+    if (state.currentEntryId == null && insertedIds.isNotEmpty()) {
+      upsertPlaybackState(state.copy(currentEntryId = insertedIds.first(), currentPosition = 0L))
+    }
+    return insertedIds
+  }
+
+  @Transaction
+  suspend fun insertPlayNextItems(
+    items: List<Pair<Long, Long?>>,
+    timestamp: Long,
+  ): List<Long> {
+    if (items.isEmpty()) return emptyList()
+    val currentQueue = getQueueSync()
+    val currentState = getPlaybackState() ?: PlaybackStateEntity()
+    val activeId = currentState.currentEntryId
+    val activeIdx = activeId?.let { id -> currentQueue.indexOfFirst { it.id == id } } ?: -1
+    val insertIndex = if (activeIdx >= 0) activeIdx + 1 else 0
+
+    // Shift existing entries starting at insertIndex to make room cleanly while preserving IDs
+    for (i in currentQueue.lastIndex downTo insertIndex) {
+      val entry = currentQueue[i]
+      val targetPos = i + items.size
+      if (entry.position != targetPos) {
+        updateQueueEntryPosition(entry.id, targetPos)
+      }
+    }
+
+    val newEntities =
+      items.mapIndexed { offset, (mediaId, sourcePlaylistEntryId) ->
+        QueueEntryEntity(
+          mediaId = mediaId,
+          sourcePlaylistEntryId = sourcePlaylistEntryId,
+          position = insertIndex + offset,
+          addedAt = timestamp,
+        )
+      }
+    val insertedIds = insertQueueEntries(newEntities)
+    if (activeIdx < 0 && insertedIds.isNotEmpty()) {
+      upsertPlaybackState(
+        currentState.copy(currentEntryId = insertedIds.first(), currentPosition = 0L)
+      )
+    }
+    return insertedIds
+  }
+
+  @Transaction
+  suspend fun reorderQueueEntries(orderedQueueIds: List<Long>) {
+    val currentQueue = getQueueSync()
+    if (currentQueue.isEmpty()) return
+    val currentById = currentQueue.associateBy { it.id }
+    val orderedSet = orderedQueueIds.distinct().filter { it in currentById }
+    val missingTail = currentQueue.filter { it.id !in orderedSet }.map { it.id }
+    val finalOrder = orderedSet + missingTail
+    finalOrder.forEachIndexed { index, queueId ->
+      val currentPos = currentById[queueId]?.position
+      if (currentPos != index) {
+        updateQueueEntryPosition(queueEntryId = queueId, position = index)
+      }
+    }
+  }
+
+  @Transaction
+  suspend fun removeQueueEntriesAndReindex(queueEntryIds: List<Long>) {
+    if (queueEntryIds.isEmpty()) return
+    val state = getPlaybackState() ?: PlaybackStateEntity()
+    val oldQueue = getQueueSync()
+    val deleteSet = queueEntryIds.toSet()
+
+    val nextCurrentEntryId =
+      if (state.currentEntryId != null && state.currentEntryId in deleteSet) {
+        val oldIdx = oldQueue.indexOfFirst { it.id == state.currentEntryId }
+        val forward =
+          if (oldIdx >= 0) {
+            oldQueue.drop(oldIdx + 1).firstOrNull { it.id !in deleteSet }
+          } else {
+            null
+          }
+        forward?.id ?: oldQueue.firstOrNull { it.id !in deleteSet }?.id
+      } else {
+        state.currentEntryId
+      }
+
+    queueEntryIds.distinct().chunked(500).forEach { chunk ->
+      deleteQueueEntriesByIds(chunk)
+    }
+    val remaining = getQueueSync()
+    remaining.forEachIndexed { index, entry ->
+      if (entry.position != index) {
+        updateQueueEntryPosition(queueEntryId = entry.id, position = index)
+      }
+    }
+    if (nextCurrentEntryId != state.currentEntryId) {
+      upsertPlaybackState(
+        state.copy(
+          currentEntryId = nextCurrentEntryId,
+          currentPosition = 0L,
+        )
+      )
+    }
+  }
+
+  @Transaction
+  suspend fun duplicateQueueEntriesAndReindex(
+    queueEntryIds: Set<Long>,
+    timestamp: Long,
+  ): List<Long> {
+    if (queueEntryIds.isEmpty()) return emptyList()
+    val currentQueue = getQueueSync()
+    if (currentQueue.isEmpty()) return emptyList()
+
+    var extraOffset = 0
+    val updatedExistingPositions = mutableListOf<Pair<Long, Int>>()
+    val newCopies = mutableListOf<QueueEntryEntity>()
+
+    currentQueue.forEachIndexed { originalIdx, existing ->
+      val newExistingPos = originalIdx + extraOffset
+      if (existing.position != newExistingPos) {
+        updatedExistingPositions += existing.id to newExistingPos
+      }
+      if (existing.id in queueEntryIds) {
+        extraOffset++
+        newCopies +=
+          QueueEntryEntity(
+            mediaId = existing.mediaId,
+            sourcePlaylistEntryId = existing.sourcePlaylistEntryId,
+            position = originalIdx + extraOffset,
+            addedAt = timestamp,
+          )
+      }
+    }
+
+    if (newCopies.isEmpty()) return emptyList()
+    for ((id, newPos) in updatedExistingPositions.asReversed()) {
+      updateQueueEntryPosition(queueEntryId = id, position = newPos)
+    }
+    return insertQueueEntries(newCopies)
+  }
+
+  @Transaction
+  suspend fun replaceQueueWithItems(
+    items: List<Pair<Long, Long?>>,
+    activePlaylistId: Long?,
+    startIndex: Int,
+    timestamp: Long,
+  ): List<Long> {
+    clearQueue()
+    val entities =
+      items.mapIndexed { index, (mediaId, sourcePlaylistEntryId) ->
+        QueueEntryEntity(
+          mediaId = mediaId,
+          sourcePlaylistEntryId = sourcePlaylistEntryId,
+          position = index,
+          addedAt = timestamp,
+        )
+      }
+    val insertedIds = if (entities.isNotEmpty()) insertQueueEntries(entities) else emptyList()
+    val current = getPlaybackState() ?: PlaybackStateEntity()
+    val newCurrentId = insertedIds.getOrNull(startIndex) ?: insertedIds.firstOrNull()
+    upsertPlaybackState(
+      current.copy(
+        activePlaylistId = activePlaylistId,
+        currentEntryId = newCurrentId,
+        currentPosition = 0L,
+      )
+    )
+    return insertedIds
+  }
+
+  @Transaction
+  suspend fun clearQueueAndResetState() {
+    clearQueue()
+    val current = getPlaybackState() ?: PlaybackStateEntity()
+    upsertPlaybackState(
+      current.copy(
+        activePlaylistId = null,
+        currentEntryId = null,
+        currentPosition = 0L,
+      )
+    )
   }
 }
 

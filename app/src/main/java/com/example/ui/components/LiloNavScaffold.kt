@@ -23,23 +23,30 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.navigation.MainDestination
@@ -47,8 +54,16 @@ import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.PlaylistDetailScreen
 import com.example.ui.screens.PlaylistsScreen
+import com.example.ui.screens.QueueScreen
 import com.example.ui.screens.SettingsScreen
+
+const val ROUTE_PLAYLIST_DETAIL_ARG = "playlistId"
+const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{$ROUTE_PLAYLIST_DETAIL_ARG}"
+const val ROUTE_QUEUE = "queue"
+
+fun playlistDetailRoute(playlistId: Long): String = "playlist_detail/$playlistId"
 
 @Composable
 fun LiloStudioRoot(
@@ -59,12 +74,33 @@ fun LiloStudioRoot(
 ) {
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentNavDestination = backStackEntry?.destination
+  val snackbarHostState = remember { SnackbarHostState() }
+
+  LaunchedEffect(uiState.statusMessage) {
+    val msg = uiState.statusMessage
+    if (msg != null) {
+      snackbarHostState.showSnackbar(msg)
+      viewModel.dismissStatusMessage()
+    }
+  }
 
   val navigateTo: (MainDestination) -> Unit = { destination ->
     navController.navigate(destination.route) {
       popUpTo(navController.graph.findStartDestination().id) { saveState = true }
       launchSingleTop = true
       restoreState = true
+    }
+  }
+
+  val openPlaylist: (Long) -> Unit = { playlistId ->
+    navController.navigate(playlistDetailRoute(playlistId)) {
+      launchSingleTop = true
+    }
+  }
+
+  val openQueue: () -> Unit = {
+    navController.navigate(ROUTE_QUEUE) {
+      launchSingleTop = true
     }
   }
 
@@ -90,6 +126,7 @@ fun LiloStudioRoot(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       ) { innerPadding ->
         Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
           NavigationRail(
@@ -140,16 +177,17 @@ fun LiloStudioRoot(
                 uiState = uiState,
                 viewModel = viewModel,
                 onNavigate = navigateTo,
+                onOpenPlaylist = openPlaylist,
+                onOpenQueue = openQueue,
               )
             }
-            if (currentQueueItem != null) {
+            if (currentQueueItem != null && currentNavDestination?.route != ROUTE_QUEUE) {
               MiniPlayerBar(
                 currentItem = currentQueueItem,
                 queueIndex = currentQueueIndex,
                 queueSize = uiState.queue.size,
-                isPlaying = uiState.isPlaying,
                 progressFraction = progressFraction,
-                onTogglePlayPause = viewModel::toggleMiniPlayerPlayPause,
+                onOpenQueue = openQueue,
                 onPrevious = viewModel::skipPreviousInQueue,
                 onNext = viewModel::skipNextInQueue,
               )
@@ -162,16 +200,16 @@ fun LiloStudioRoot(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
           Column(modifier = Modifier.fillMaxWidth()) {
-            if (currentQueueItem != null) {
+            if (currentQueueItem != null && currentNavDestination?.route != ROUTE_QUEUE) {
               MiniPlayerBar(
                 currentItem = currentQueueItem,
                 queueIndex = currentQueueIndex,
                 queueSize = uiState.queue.size,
-                isPlaying = uiState.isPlaying,
                 progressFraction = progressFraction,
-                onTogglePlayPause = viewModel::toggleMiniPlayerPlayPause,
+                onOpenQueue = openQueue,
                 onPrevious = viewModel::skipPreviousInQueue,
                 onNext = viewModel::skipNextInQueue,
               )
@@ -226,6 +264,8 @@ fun LiloStudioRoot(
             uiState = uiState,
             viewModel = viewModel,
             onNavigate = navigateTo,
+            onOpenPlaylist = openPlaylist,
+            onOpenQueue = openQueue,
           )
         }
       }
@@ -239,6 +279,8 @@ private fun LiloNavHost(
   uiState: MainUiState,
   viewModel: MainViewModel,
   onNavigate: (MainDestination) -> Unit,
+  onOpenPlaylist: (Long) -> Unit,
+  onOpenQueue: () -> Unit,
 ) {
   NavHost(
     navController = navController,
@@ -248,6 +290,13 @@ private fun LiloNavHost(
       HomeScreen(
         uiState = uiState,
         onNavigate = onNavigate,
+        onOpenPlaylist = onOpenPlaylist,
+        onOpenQueue = onOpenQueue,
+        onCreatePlaylist = viewModel::createPlaylist,
+        onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
+        onAddToQueue = viewModel::appendMediaToQueue,
+        onPlayNext = viewModel::playNextMedia,
+        onAddPlaylistToQueue = viewModel::appendPlaylistToQueue,
         onLoadThumbnail = viewModel::loadThumbnail,
       )
     }
@@ -264,16 +313,102 @@ private fun LiloNavHost(
         onRemoveFolder = viewModel::removeFolderReference,
         onToggleFavorite = viewModel::toggleFavorite,
         onLoadThumbnail = viewModel::loadThumbnail,
+        onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
+        onCreatePlaylistAndAdd = viewModel::createPlaylist,
+        onAddToQueue = viewModel::appendMediaToQueue,
+        onPlayNext = viewModel::playNextMedia,
+        onOpenQueue = onOpenQueue,
       )
     }
     composable(MainDestination.PLAYLISTS.route) {
-      PlaylistsScreen(playlists = uiState.playlists)
+      PlaylistsScreen(
+        playlists = uiState.playlists,
+        thumbnailsByPlaylist = uiState.playlistThumbnails,
+        queueCount = uiState.queue.size,
+        onLoadThumbnail = viewModel::loadThumbnail,
+        onOpenPlaylist = onOpenPlaylist,
+        onOpenQueue = onOpenQueue,
+        onCreatePlaylist = { name -> viewModel.createPlaylist(name) },
+        onRenamePlaylist = viewModel::renamePlaylist,
+        onDuplicatePlaylist = viewModel::duplicatePlaylist,
+        onClearPlaylist = viewModel::clearPlaylist,
+        onDeletePlaylist = viewModel::deletePlaylist,
+        onAddPlaylistToQueue = viewModel::appendPlaylistToQueue,
+        onPlayPlaylistNext = viewModel::playPlaylistNext,
+      )
+    }
+    composable(
+      route = ROUTE_PLAYLIST_DETAIL,
+      arguments = listOf(navArgument(ROUTE_PLAYLIST_DETAIL_ARG) { type = NavType.LongType }),
+    ) { entry ->
+      val playlistId = entry.arguments?.getLong(ROUTE_PLAYLIST_DETAIL_ARG) ?: -1L
+      val playlistFlow = remember(playlistId) { viewModel.observePlaylist(playlistId) }
+      val entriesFlow = remember(playlistId) { viewModel.observePlaylistEntries(playlistId) }
+      val playlist by playlistFlow.collectAsStateWithLifecycle(initialValue = null)
+      val entries by entriesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+
+      PlaylistDetailScreen(
+        playlist = playlist,
+        entries = entries,
+        allPlaylists = uiState.playlists,
+        thumbnailsByPlaylist = uiState.playlistThumbnails,
+        allLibraryMedia = uiState.mediaItems,
+        favoriteMediaIds = uiState.favoriteMediaIds,
+        queueCount = uiState.queue.size,
+        onBack = { navController.popBackStack() },
+        onOpenQueue = onOpenQueue,
+        onLoadThumbnail = viewModel::loadThumbnail,
+        onRenamePlaylist = viewModel::renamePlaylist,
+        onDuplicatePlaylist = viewModel::duplicatePlaylist,
+        onClearPlaylist = viewModel::clearPlaylist,
+        onDeletePlaylist = viewModel::deletePlaylist,
+        onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
+        onCreatePlaylistAndAdd = viewModel::createPlaylist,
+        onRemoveEntries = viewModel::removePlaylistEntries,
+        onReorderEntries = viewModel::commitPlaylistOrder,
+        onUpdatePlaylistPrefs = viewModel::updatePlaylistPlaybackPrefs,
+        onReplaceQueueWithPlaylist = { id, list ->
+          viewModel.replaceQueueWithPlaylist(id, list)
+        },
+        onAddEntriesToQueue = viewModel::appendPlaylistEntriesToQueue,
+        onPlayEntriesNext = viewModel::playNextPlaylistEntries,
+      )
+    }
+    composable(ROUTE_QUEUE) {
+      QueueScreen(
+        queue = uiState.queue,
+        plannedQueue = uiState.plannedQueue,
+        playbackState = uiState.playbackState,
+        playlists = uiState.playlists,
+        thumbnailsByPlaylist = uiState.playlistThumbnails,
+        onBack = { navController.popBackStack() },
+        onLoadThumbnail = viewModel::loadThumbnail,
+        onSelectCurrentEntry = viewModel::selectCurrentQueueEntry,
+        onToggleShuffle = viewModel::toggleQueueShuffle,
+        onCycleRepeatMode = viewModel::cycleQueueRepeatMode,
+        onReorderQueue = viewModel::commitQueueOrder,
+        onDuplicateQueueEntries = viewModel::duplicateQueueEntries,
+        onRemoveQueueEntries = viewModel::removeQueueEntries,
+        onClearQueue = viewModel::clearQueue,
+        onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
+        onCreatePlaylistAndAdd = viewModel::createPlaylist,
+      )
     }
     composable(MainDestination.HISTORY.route) {
       HistoryScreen(history = uiState.history)
     }
     composable(MainDestination.FAVORITES.route) {
-      FavoritesScreen(favorites = uiState.favorites)
+      FavoritesScreen(
+        favorites = uiState.favorites,
+        playlists = uiState.playlists,
+        thumbnailsByPlaylist = uiState.playlistThumbnails,
+        onLoadThumbnail = viewModel::loadThumbnail,
+        onToggleFavorite = viewModel::toggleFavorite,
+        onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
+        onCreatePlaylistAndAdd = viewModel::createPlaylist,
+        onAddToQueue = viewModel::appendMediaToQueue,
+        onPlayNext = viewModel::playNextMedia,
+      )
     }
     composable(MainDestination.SETTINGS.route) {
       SettingsScreen(
