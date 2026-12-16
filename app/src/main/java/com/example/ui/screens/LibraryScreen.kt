@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -118,6 +119,7 @@ fun LibraryScreen(
   onReorderFolderMedia: (folderId: Long, orderedMediaIds: List<Long>) -> Unit,
   onPlayNext: (mediaIds: List<Long>) -> Unit,
   onOpenQueue: () -> Unit,
+  onClearLibrary: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val folderPickerLauncher =
@@ -145,6 +147,7 @@ fun LibraryScreen(
   var openedFolder by remember { mutableStateOf<MediaFolderEntity?>(null) }
   var selectedMediaIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
   var addToPlaylistMediaIds by remember { mutableStateOf<List<Long>?>(null) }
+  var confirmClearLibrary by remember { mutableStateOf(false) }
 
   LaunchedEffect(uiState.mediaItems) {
     val validIds = uiState.mediaItems.mapTo(HashSet()) { it.id }
@@ -190,20 +193,7 @@ fun LibraryScreen(
                 modifier = Modifier.size(18.dp),
               )
               Spacer(modifier = Modifier.size(6.dp))
-              Text("Add Folder")
-            }
-            FilledTonalButton(
-              onClick = { filesPickerLauncher.launch(arrayOf("audio/*", "video/*")) },
-              enabled = !uiState.scanProgress.isScanning,
-              modifier = Modifier.testTag("library_add_files_btn"),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.NoteAdd,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-              )
-              Spacer(modifier = Modifier.size(6.dp))
-              Text("Add Files")
+              Text("Browse Storage")
             }
             if (uiState.folders.isNotEmpty() || uiState.mediaItems.isNotEmpty()) {
               OutlinedButton(
@@ -218,6 +208,16 @@ fun LibraryScreen(
                 )
                 Spacer(modifier = Modifier.size(6.dp))
                 Text("Rescan")
+              }
+            }
+            if (uiState.mediaItems.isNotEmpty() || uiState.folders.isNotEmpty()) {
+              OutlinedButton(
+                onClick = { confirmClearLibrary = true },
+                modifier = Modifier.testTag("library_clear_index_btn"),
+              ) {
+                Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("Clear Library")
               }
             }
             OutlinedButton(

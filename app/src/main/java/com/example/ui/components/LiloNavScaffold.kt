@@ -421,6 +421,7 @@ private fun LiloNavHost(
         onReorderFolderMedia = viewModel::reorderFolderMedia,
         onPlayNext = viewModel::playNextMedia,
         onOpenQueue = onOpenQueue,
+        onClearLibrary = viewModel::clearIndexedLibrary,
       )
     }
     composable(MainDestination.PLAYLISTS.route) {
