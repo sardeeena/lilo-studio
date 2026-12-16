@@ -12,6 +12,7 @@ import kotlin.random.Random
  */
 object QueueOrderPlanner {
 
+  @Suppress("UNUSED_PARAMETER")
   fun buildEffectiveOrder(
     canonicalQueue: List<QueueEntryWithMedia>,
     currentEntryId: Long?,
