@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -185,6 +186,7 @@ class MainViewModel(
           if (entryId == null) null else entryId to snapshot.positionMs
         }
         .distinctUntilChanged()
+        .sample(3_000L)
         .collect { position ->
           if (position != null) {
             playbackRepository.savePlaybackPosition(position.first, position.second)
@@ -619,6 +621,11 @@ class MainViewModel(
 
   fun skipPreviousInQueue() {
     playbackController.skipPrevious()
+  }
+
+  override fun onCleared() {
+    playbackController.release()
+    super.onCleared()
   }
 
   private data class LibraryControls(
