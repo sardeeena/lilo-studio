@@ -277,33 +277,6 @@ fun PlayerScreen(
       Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-    if (current != null && !isVideo) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Text("EQUALIZER · BASS / MID / TREBLE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        val eqLabels = listOf("BASS", "MID", "TREBLE")
-        eqLabels.forEachIndexed { band, label ->
-          var gain by remember(viewModel, band) { mutableStateOf(0f) }
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(label, modifier = Modifier.width(54.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Slider(
-              value = gain,
-              onValueChange = {
-                gain = it
-                viewModel.setEqualizerBand(band, (it * 1000f).toInt())
-              },
-              valueRange = -1f..1f,
-              enabled = !performanceLock,
-              modifier = Modifier.weight(1f),
-            )
-            Text((gain * 10).toInt().toString() + " dB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-        }
-      }
-    }
-
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
