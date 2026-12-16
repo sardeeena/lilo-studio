@@ -10,15 +10,19 @@ import com.example.data.local.db.HistoryWithMedia
 import com.example.data.local.db.LibraryMediaFilter
 import com.example.data.local.db.MediaFolderDao
 import com.example.data.local.db.MediaFolderEntity
+import com.example.data.local.db.LiloDatabase
 import com.example.data.local.db.MediaItemDao
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
+import com.example.data.media.DocumentTreeAccessor
 import com.example.data.media.MediaLibraryScanner
 import com.example.data.media.ScanProgress
 import com.example.data.media.ThumbnailGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import androidx.room.withTransaction
 
 class LibraryRepository(
   private val mediaItemDao: MediaItemDao,
@@ -27,6 +31,8 @@ class LibraryRepository(
   private val historyDao: HistoryDao,
   private val scanner: MediaLibraryScanner? = null,
   private val thumbnailGenerator: ThumbnailGenerator? = null,
+  private val documentAccessor: DocumentTreeAccessor? = null,
+  private val database: LiloDatabase? = null,
 ) {
   val allMedia: Flow<List<MediaItemEntity>> = mediaItemDao.observeAllMedia()
   val audioMedia: Flow<List<MediaItemEntity>> = mediaItemDao.observeAudioOnly()
@@ -79,14 +85,27 @@ class LibraryRepository(
   }
 
   suspend fun removeFolderReference(folderId: Long) {
+    val folder = mediaFolderDao.getById(folderId)
     mediaFolderDao.deleteById(folderId)
+    folder?.treeUri?.let { uri ->
+      documentAccessor?.releasePersistedReadPermission(Uri.parse(uri))
+    }
   }
 
   suspend fun clearIndexedLibrary() {
-    // Room cascades remove dependent queue, playlist-entry, favorite and history rows.
-    // Original audio/video files on device storage are never deleted.
-    mediaItemDao.clearAllMedia()
-    mediaFolderDao.clearAllFolders()
+    // Release the app's persisted read grants as well as deleting its index.
+    // The media files themselves are never deleted from device storage.
+    val savedFolders = folders.first()
+    database?.withTransaction {
+      mediaItemDao.clearAllMedia()
+      mediaFolderDao.clearAllFolders()
+    } ?: run {
+      mediaItemDao.clearAllMedia()
+      mediaFolderDao.clearAllFolders()
+    }
+    savedFolders.forEach { folder ->
+      documentAccessor?.releasePersistedReadPermission(Uri.parse(folder.treeUri))
+    }
   }
 
   suspend fun reorderFolderMedia(treeUri: String, orderedMediaIds: List<Long>) {
