@@ -2,6 +2,7 @@ package com.example.di
 
 import android.content.Context
 import android.os.Build
+import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import com.example.data.local.db.LiloDatabase
 import com.example.data.media.AndroidMediaMetadataExtractor
@@ -71,7 +72,7 @@ class AppContainer(context: Context) {
     PlaybackRepository(database.playbackStateDao())
   }
 
-  @UnstableApi
+  @OptIn(UnstableApi::class)
   val playbackController: PlaybackController by lazy {
     // Robolectric has no real Android media-session service/binder. Keep UI tests
     // deterministic while physical devices always use the production Media3 engine.
