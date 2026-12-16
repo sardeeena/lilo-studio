@@ -606,6 +606,10 @@ class MainViewModel(
     playbackController.setVolume(volume)
   }
 
+  fun setEqualizerGain(band: String, gainDb: Float) {
+    playbackController.setEqualizerGain(band, gainDb)
+  }
+
   fun seekPlayback(positionMs: Long) {
     playbackController.seekTo(positionMs)
   }
