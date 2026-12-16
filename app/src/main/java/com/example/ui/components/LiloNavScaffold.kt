@@ -56,12 +56,14 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.PlaylistDetailScreen
 import com.example.ui.screens.PlaylistsScreen
+import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.QueueScreen
 import com.example.ui.screens.SettingsScreen
 
 const val ROUTE_PLAYLIST_DETAIL_ARG = "playlistId"
 const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{$ROUTE_PLAYLIST_DETAIL_ARG}"
 const val ROUTE_QUEUE = "queue"
+const val ROUTE_PLAYER = "player"
 
 fun playlistDetailRoute(playlistId: Long): String = "playlist_detail/$playlistId"
 
@@ -104,6 +106,12 @@ fun LiloStudioRoot(
     }
   }
 
+  val openPlayer: () -> Unit = {
+    navController.navigate(ROUTE_PLAYER) {
+      launchSingleTop = true
+    }
+  }
+
   val currentQueueItem = uiState.currentQueueItem
   val currentQueueIndex =
     if (currentQueueItem != null) {
@@ -111,9 +119,11 @@ fun LiloStudioRoot(
     } else {
       0
     }
+  val totalDuration =
+    uiState.playbackDurationMs.takeIf { it > 0L } ?: currentQueueItem?.media?.duration ?: 0L
   val progressFraction =
-    if (currentQueueItem != null && currentQueueItem.media.duration > 0L) {
-      uiState.playbackState.currentPosition.toFloat() / currentQueueItem.media.duration.toFloat()
+    if (currentQueueItem != null && totalDuration > 0L) {
+      (uiState.playbackPositionMs.toFloat() / totalDuration.toFloat()).coerceIn(0f, 1f)
     } else {
       0f
     }
@@ -187,9 +197,11 @@ fun LiloStudioRoot(
                 queueIndex = currentQueueIndex,
                 queueSize = uiState.queue.size,
                 progressFraction = progressFraction,
-                onOpenQueue = openQueue,
+                onOpenQueue = openPlayer,
                 onPrevious = viewModel::skipPreviousInQueue,
                 onNext = viewModel::skipNextInQueue,
+                isPlaying = uiState.isPlaying,
+                onTogglePlayPause = viewModel::togglePlayback,
               )
             }
           }
@@ -209,9 +221,11 @@ fun LiloStudioRoot(
                 queueIndex = currentQueueIndex,
                 queueSize = uiState.queue.size,
                 progressFraction = progressFraction,
-                onOpenQueue = openQueue,
+                onOpenQueue = openPlayer,
                 onPrevious = viewModel::skipPreviousInQueue,
                 onNext = viewModel::skipNextInQueue,
+                isPlaying = uiState.isPlaying,
+                onTogglePlayPause = viewModel::togglePlayback,
               )
             }
             NavigationBar(
@@ -372,6 +386,14 @@ private fun LiloNavHost(
         },
         onAddEntriesToQueue = viewModel::appendPlaylistEntriesToQueue,
         onPlayEntriesNext = viewModel::playNextPlaylistEntries,
+      )
+    }
+    composable(ROUTE_PLAYER) {
+      PlayerScreen(
+        uiState = uiState,
+        viewModel = viewModel,
+        onBack = { navController.popBackStack() },
+        onOpenQueue = onOpenQueue,
       )
     }
     composable(ROUTE_QUEUE) {
