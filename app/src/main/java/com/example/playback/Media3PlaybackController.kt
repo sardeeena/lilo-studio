@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.example.data.local.db.QueueEntryWithMedia
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.update
  * [LiloPlaybackService]. The service owns ExoPlayer; this class owns no Player
  * instance and is safe to use from the app's ViewModel layer.
  */
+@UnstableApi
 class Media3PlaybackController(context: Context) : PlaybackController {
 
   private val appContext = context.applicationContext
