@@ -31,7 +31,8 @@ class MainNavigationUiTest {
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("screen_library").assertIsDisplayed()
     composeRule.onNodeWithTag("library_add_folder_btn").assertIsDisplayed().assertIsEnabled()
-    composeRule.onNodeWithTag("library_add_files_btn").assertIsDisplayed().assertIsEnabled()
+    composeRule.onNodeWithText("Browse Storage").assertIsDisplayed()
+    composeRule.onNodeWithTag("library_clear_index_btn").assertDoesNotExist()
 
     composeRule.onNodeWithTag("library_filter_audio").performClick()
     composeRule.waitForIdle()
