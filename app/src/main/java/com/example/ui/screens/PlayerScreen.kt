@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -251,6 +252,26 @@ fun PlayerScreen(
           enabled = current != null && !performanceLock && viewModel.mediaPlayer != null,
         ) { Text("SUBTITLES") }
       }
+    }
+
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Text("VOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      var volume by remember { mutableStateOf(1f) }
+      Slider(
+        value = volume,
+        onValueChange = {
+          volume = it
+          viewModel.setPlaybackVolume(it)
+        },
+        valueRange = 0f..1f,
+        modifier = Modifier.weight(1f),
+        enabled = current != null,
+      )
+      Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     Column(

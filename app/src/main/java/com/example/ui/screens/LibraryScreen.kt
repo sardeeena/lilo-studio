@@ -486,6 +486,24 @@ fun LibraryScreen(
     }
   }
 
+  if (confirmClearLibrary) {
+    AlertDialog(
+      onDismissRequest = { confirmClearLibrary = false },
+      title = { Text("Clear Lilo Studio library?") },
+      text = { Text("This removes the indexed media list and saved folder references from Lilo Studio. It does NOT delete music or videos from your tablet. You can browse storage again afterwards.") },
+      confirmButton = {
+        TextButton(onClick = {
+          confirmClearLibrary = false
+          selectedMediaIds = emptySet()
+          onClearLibrary()
+        }) { Text("Clear library") }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmClearLibrary = false }) { Text("Cancel") }
+      },
+    )
+  }
+
   openedFolder?.let { folder ->
     val folderItems = uiState.mediaItems.filter { it.sourceTreeUri == folder.treeUri }
     FolderContentsSheet(
