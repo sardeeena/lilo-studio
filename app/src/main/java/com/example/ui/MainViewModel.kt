@@ -2,6 +2,8 @@ package com.example.ui
 
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.annotation.OptIn as AndroidxOptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -95,6 +97,7 @@ data class MainUiState(
 }
 
 @OptIn(FlowPreview::class)
+@AndroidxOptIn(markerClass = [UnstableApi::class])
 class MainViewModel(
   private val preferencesRepository: UserPreferencesRepository,
   private val libraryRepository: LibraryRepository,
