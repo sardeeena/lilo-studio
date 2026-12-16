@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.absoluteValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -797,7 +800,34 @@ private fun FolderContentsSheet(
         items(orderedItems, key = { it.id }) { item ->
           val itemIndex = orderedItems.indexOfFirst { it.id == item.id }
           Row(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onPlay(item.id) }, onLongClick = { onPlay(item.id) }).padding(vertical = 10.dp, horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth()
+              .pointerInput(item.id, orderedItems, sortMode, manualOrderIds) {
+                if (sortMode == "MANUAL") {
+                  var dragDistance = 0f
+                  detectDragGesturesAfterLongPress(
+                    onDragEnd = { dragDistance = 0f },
+                    onDragCancel = { dragDistance = 0f },
+                  ) { change, dragAmount ->
+                    change.consume()
+                    dragDistance += dragAmount.y
+                    val threshold = 44.dp.toPx()
+                    if (dragDistance.absoluteValue >= threshold && itemIndex in manualOrderIds.indices) {
+                      val direction = if (dragDistance > 0f) 1 else -1
+                      val target = (itemIndex + direction).coerceIn(0, manualOrderIds.lastIndex)
+                      if (target != itemIndex) {
+                        val next = manualOrderIds.toMutableList()
+                        val moved = next.removeAt(itemIndex)
+                        next.add(target, moved)
+                        manualOrderIds = next
+                        onReorder(next)
+                      }
+                      dragDistance = 0f
+                    }
+                  }
+                }
+              }
+              .combinedClickable(onClick = { onPlay(item.id) }, onLongClick = { onPlay(item.id) })
+              .padding(vertical = 10.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
