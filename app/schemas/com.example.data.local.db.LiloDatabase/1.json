@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "2d77c325e5f233249959974ccf9659de",
+    "identityHash": "44ad7e4894c48b001eb96882387719d8",
     "entities": [
       {
-        "tableName": "videos",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `content_uri` TEXT NOT NULL, `display_name` TEXT NOT NULL, `duration` INTEGER NOT NULL, `size` INTEGER NOT NULL, `mime_type` TEXT, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `date_added` INTEGER NOT NULL, `last_modified` INTEGER NOT NULL, `availability_status` TEXT NOT NULL)",
+        "tableName": "media_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `content_uri` TEXT NOT NULL, `display_name` TEXT NOT NULL, `media_type` TEXT NOT NULL, `mime_type` TEXT, `duration` INTEGER NOT NULL, `size` INTEGER NOT NULL, `date_added` INTEGER NOT NULL, `last_modified` INTEGER NOT NULL, `availability_status` TEXT NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `artist` TEXT, `album` TEXT, `track_title` TEXT, `source_tree_uri` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -27,15 +27,9 @@
             "notNull": true
           },
           {
-            "fieldPath": "duration",
-            "columnName": "duration",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "size",
-            "columnName": "size",
-            "affinity": "INTEGER",
+            "fieldPath": "mediaType",
+            "columnName": "media_type",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -44,14 +38,14 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "width",
-            "columnName": "width",
+            "fieldPath": "duration",
+            "columnName": "duration",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "height",
-            "columnName": "height",
+            "fieldPath": "size",
+            "columnName": "size",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -72,6 +66,38 @@
             "columnName": "availability_status",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "width",
+            "columnName": "width",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "height",
+            "columnName": "height",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "artist",
+            "columnName": "artist",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "album",
+            "columnName": "album",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "trackTitle",
+            "columnName": "track_title",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceTreeUri",
+            "columnName": "source_tree_uri",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -82,22 +108,31 @@
         },
         "indices": [
           {
-            "name": "index_videos_content_uri",
+            "name": "index_media_items_content_uri",
             "unique": true,
             "columnNames": [
               "content_uri"
             ],
             "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_videos_content_uri` ON `${TABLE_NAME}` (`content_uri`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_media_items_content_uri` ON `${TABLE_NAME}` (`content_uri`)"
           },
           {
-            "name": "index_videos_date_added",
+            "name": "index_media_items_media_type",
+            "unique": false,
+            "columnNames": [
+              "media_type"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_items_media_type` ON `${TABLE_NAME}` (`media_type`)"
+          },
+          {
+            "name": "index_media_items_date_added",
             "unique": false,
             "columnNames": [
               "date_added"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_videos_date_added` ON `${TABLE_NAME}` (`date_added`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_items_date_added` ON `${TABLE_NAME}` (`date_added`)"
           }
         ]
       },
@@ -162,7 +197,7 @@
       },
       {
         "tableName": "playlist_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `playlist_id` INTEGER NOT NULL, `video_id` INTEGER NOT NULL, `position` INTEGER NOT NULL, `added_at` INTEGER NOT NULL, FOREIGN KEY(`playlist_id`) REFERENCES `playlists`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`video_id`) REFERENCES `videos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `playlist_id` INTEGER NOT NULL, `media_id` INTEGER NOT NULL, `position` INTEGER NOT NULL, `added_at` INTEGER NOT NULL, FOREIGN KEY(`playlist_id`) REFERENCES `playlists`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`media_id`) REFERENCES `media_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -177,8 +212,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "videoId",
-            "columnName": "video_id",
+            "fieldPath": "mediaId",
+            "columnName": "media_id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -213,13 +248,13 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_playlist_entries_playlist_id_position` ON `${TABLE_NAME}` (`playlist_id`, `position`)"
           },
           {
-            "name": "index_playlist_entries_video_id",
+            "name": "index_playlist_entries_media_id",
             "unique": false,
             "columnNames": [
-              "video_id"
+              "media_id"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_playlist_entries_video_id` ON `${TABLE_NAME}` (`video_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_playlist_entries_media_id` ON `${TABLE_NAME}` (`media_id`)"
           }
         ],
         "foreignKeys": [
@@ -235,11 +270,11 @@
             ]
           },
           {
-            "table": "videos",
+            "table": "media_items",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "video_id"
+              "media_id"
             ],
             "referencedColumns": [
               "id"
@@ -249,7 +284,7 @@
       },
       {
         "tableName": "queue_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `video_id` INTEGER NOT NULL, `source_playlist_entry_id` INTEGER, `position` INTEGER NOT NULL, `added_at` INTEGER NOT NULL, FOREIGN KEY(`video_id`) REFERENCES `videos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `media_id` INTEGER NOT NULL, `source_playlist_entry_id` INTEGER, `position` INTEGER NOT NULL, `added_at` INTEGER NOT NULL, FOREIGN KEY(`media_id`) REFERENCES `media_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -258,8 +293,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "videoId",
-            "columnName": "video_id",
+            "fieldPath": "mediaId",
+            "columnName": "media_id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -298,22 +333,22 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_queue_entries_position` ON `${TABLE_NAME}` (`position`)"
           },
           {
-            "name": "index_queue_entries_video_id",
+            "name": "index_queue_entries_media_id",
             "unique": false,
             "columnNames": [
-              "video_id"
+              "media_id"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_queue_entries_video_id` ON `${TABLE_NAME}` (`video_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_queue_entries_media_id` ON `${TABLE_NAME}` (`media_id`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "videos",
+            "table": "media_items",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "video_id"
+              "media_id"
             ],
             "referencedColumns": [
               "id"
@@ -419,11 +454,11 @@
       },
       {
         "tableName": "favorites",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`video_id` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`video_id`), FOREIGN KEY(`video_id`) REFERENCES `videos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`media_id` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`media_id`), FOREIGN KEY(`media_id`) REFERENCES `media_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
-            "fieldPath": "videoId",
-            "columnName": "video_id",
+            "fieldPath": "mediaId",
+            "columnName": "media_id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -437,7 +472,7 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "video_id"
+            "media_id"
           ]
         },
         "indices": [
@@ -453,11 +488,11 @@
         ],
         "foreignKeys": [
           {
-            "table": "videos",
+            "table": "media_items",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "video_id"
+              "media_id"
             ],
             "referencedColumns": [
               "id"
@@ -467,11 +502,11 @@
       },
       {
         "tableName": "playback_history",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`video_id` INTEGER NOT NULL, `last_played_at` INTEGER NOT NULL, `last_position` INTEGER NOT NULL, `play_count` INTEGER NOT NULL, PRIMARY KEY(`video_id`), FOREIGN KEY(`video_id`) REFERENCES `videos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`media_id` INTEGER NOT NULL, `last_played_at` INTEGER NOT NULL, `last_position` INTEGER NOT NULL, `play_count` INTEGER NOT NULL, PRIMARY KEY(`media_id`), FOREIGN KEY(`media_id`) REFERENCES `media_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
-            "fieldPath": "videoId",
-            "columnName": "video_id",
+            "fieldPath": "mediaId",
+            "columnName": "media_id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -497,7 +532,7 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "video_id"
+            "media_id"
           ]
         },
         "indices": [
@@ -513,11 +548,11 @@
         ],
         "foreignKeys": [
           {
-            "table": "videos",
+            "table": "media_items",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "video_id"
+              "media_id"
             ],
             "referencedColumns": [
               "id"
@@ -528,7 +563,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2d77c325e5f233249959974ccf9659de')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '44ad7e4894c48b001eb96882387719d8')"
     ]
   }
 }

@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.db.MediaType
 import com.example.ui.MainUiState
 import com.example.ui.components.LiloStudioTopHeader
 import com.example.ui.components.StudioEmptyState
@@ -104,14 +105,14 @@ fun HomeScreen(
               )
               Spacer(modifier = Modifier.height(6.dp))
               Text(
-                text = "Local Video & Playlist Engine",
+                text = "Local Audio, Video & Playlist Engine",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
               )
               Spacer(modifier = Modifier.height(6.dp))
               Text(
                 text =
-                  "All media stays on your device. Build precision-ordered playlists, preserve original files, and control playback on your terms.",
+                  "All audio and video stays on your device. Build precision-ordered mixed playlists, preserve original files, and control playback on your terms.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -121,8 +122,8 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
                 StatPill(
-                  label = "Videos",
-                  value = uiState.videos.size.toString(),
+                  label = "Media",
+                  value = uiState.mediaItems.size.toString(),
                   modifier = Modifier.weight(1f),
                 )
                 StatPill(
@@ -167,7 +168,7 @@ fun HomeScreen(
 
       item {
         HomeSectionHeader(
-          title = "Continue Watching",
+          title = "Continue Playing",
           icon = Icons.Filled.PlayCircleOutline,
           modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
         )
@@ -176,14 +177,15 @@ fun HomeScreen(
         Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
           if (uiState.continueWatching.isEmpty()) {
             SectionEmptyTile(
-              message = "Paused videos and saved playback positions will appear here."
+              message = "Paused audio or video tracks and saved positions will appear here."
             )
           } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-              items(uiState.continueWatching, key = { it.video.id }) { item ->
+              items(uiState.continueWatching, key = { it.media.id }) { item ->
                 HomeMediaCard(
-                  title = item.video.displayName,
-                  meta = "Resume ${formatDuration(item.history.lastPosition)}",
+                  title = item.media.trackTitle?.takeIf { it.isNotBlank() } ?: item.media.displayName,
+                  meta =
+                    "${item.media.mediaType.label} · Resume ${formatDuration(item.history.lastPosition)}",
                 )
               }
             }
@@ -227,10 +229,10 @@ fun HomeScreen(
             SectionEmptyTile(message = "Your recent playback sessions will be tracked locally here.")
           } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-              items(uiState.recentlyPlayed, key = { it.video.id }) { item ->
+              items(uiState.recentlyPlayed, key = { it.media.id }) { item ->
                 HomeMediaCard(
-                  title = item.video.displayName,
-                  meta = "${item.history.playCount} plays",
+                  title = item.media.trackTitle?.takeIf { it.isNotBlank() } ?: item.media.displayName,
+                  meta = "${item.media.mediaType.label} · ${item.history.playCount} plays",
                 )
               }
             }
@@ -241,7 +243,7 @@ fun HomeScreen(
       item {
         HomeSectionHeader(
           title = "Recently Added",
-          icon = Icons.Outlined.Movie,
+          icon = Icons.Outlined.LibraryMusic,
           modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
         )
       }
@@ -252,17 +254,18 @@ fun HomeScreen(
               icon = Icons.Filled.VideoLibrary,
               title = "Your Local Library Is Empty",
               description =
-                "Browse the Library or Settings while your local folder scanner and playlist studio come online.",
+                "Browse the Library or Settings while your local audio & video folder scanner and playlist studio come online.",
               actionLabel = "Inspect Library",
               actionTestTag = "home_empty_library_btn",
               onAction = { onNavigate(MainDestination.LIBRARY) },
             )
           } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-              items(uiState.recentlyAdded, key = { it.id }) { video ->
+              items(uiState.recentlyAdded, key = { it.id }) { item ->
+                val typeTag = if (item.mediaType == MediaType.AUDIO) "Audio" else "Video"
                 HomeMediaCard(
-                  title = video.displayName,
-                  meta = formatDuration(video.duration),
+                  title = item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName,
+                  meta = "$typeTag · ${formatDuration(item.duration)}",
                 )
               }
             }
@@ -281,14 +284,15 @@ fun HomeScreen(
         Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
           if (uiState.playlists.isEmpty()) {
             SectionEmptyTile(
-              message = "No playlists created yet. Unlimited manually ordered playlists are stored in Room."
+              message =
+                "No playlists created yet. Unlimited mixed audio & video playlists are stored locally in Room."
             )
           } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
               items(uiState.playlists, key = { it.playlist.id }) { summary ->
                 HomeMediaCard(
                   title = summary.playlist.name,
-                  meta = "${summary.entryCount} videos",
+                  meta = "${summary.entryCount} items",
                 )
               }
             }
@@ -306,13 +310,15 @@ fun HomeScreen(
       item {
         Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
           if (uiState.favorites.isEmpty()) {
-            SectionEmptyTile(message = "Star any video in your library to pin it to Favorites.")
+            SectionEmptyTile(
+              message = "Star any audio or video item in your library to pin it to Favorites."
+            )
           } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-              items(uiState.favorites, key = { it.video.id }) { fav ->
+              items(uiState.favorites, key = { it.media.id }) { fav ->
                 HomeMediaCard(
-                  title = fav.video.displayName,
-                  meta = formatDuration(fav.video.duration),
+                  title = fav.media.trackTitle?.takeIf { it.isNotBlank() } ?: fav.media.displayName,
+                  meta = "${fav.media.mediaType.label} · ${formatDuration(fav.media.duration)}",
                 )
               }
             }

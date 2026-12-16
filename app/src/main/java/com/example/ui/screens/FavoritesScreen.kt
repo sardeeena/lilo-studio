@@ -24,20 +24,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.local.db.FavoriteWithVideo
+import com.example.data.local.db.FavoriteWithMedia
 import com.example.ui.components.LiloStudioTopHeader
 import com.example.ui.components.StudioEmptyState
 import com.example.ui.components.formatDuration
 
 @Composable
 fun FavoritesScreen(
-  favorites: List<FavoriteWithVideo>,
+  favorites: List<FavoriteWithMedia>,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier.fillMaxSize().testTag("screen_favorites")) {
     LiloStudioTopHeader(
       title = "Favorites",
-      subtitle = "Quick-access starred local videos",
+      subtitle = "Quick-access starred local audio & video",
     )
 
     LazyColumn(
@@ -53,12 +53,12 @@ fun FavoritesScreen(
               icon = Icons.Filled.Favorite,
               title = "No Favorites Marked Yet",
               description =
-                "Mark any video as a favorite from your library or player controls to keep it pinned here for instant playback.",
+                "Mark any audio or video item as a favorite from your library or player controls to keep it pinned here for instant playback.",
             )
           }
         }
       } else {
-        items(favorites, key = { it.video.id }) { item ->
+        items(favorites, key = { it.media.id }) { item ->
           Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
             Surface(
               modifier = Modifier.fillMaxWidth(),
@@ -83,14 +83,14 @@ fun FavoritesScreen(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                   Text(
-                    text = item.video.displayName,
+                    text = item.media.trackTitle?.takeIf { it.isNotBlank() } ?: item.media.displayName,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                   )
                   Text(
-                    text = formatDuration(item.video.duration),
+                    text = "${item.media.mediaType.label} · ${formatDuration(item.media.duration)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )

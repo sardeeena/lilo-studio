@@ -76,8 +76,8 @@ fun LiloStudioRoot(
       0
     }
   val progressFraction =
-    if (currentQueueItem != null && currentQueueItem.video.duration > 0L) {
-      uiState.playbackState.currentPosition.toFloat() / currentQueueItem.video.duration.toFloat()
+    if (currentQueueItem != null && currentQueueItem.media.duration > 0L) {
+      uiState.playbackState.currentPosition.toFloat() / currentQueueItem.media.duration.toFloat()
     } else {
       0f
     }
@@ -108,7 +108,8 @@ fun LiloStudioRoot(
                 modifier = Modifier.testTag("nav_tab_${destination.route}"),
                 icon = {
                   Icon(
-                    imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                    imageVector =
+                      if (selected) destination.selectedIcon else destination.unselectedIcon,
                     contentDescription = label,
                   )
                 },
@@ -149,8 +150,8 @@ fun LiloStudioRoot(
                 isPlaying = uiState.isPlaying,
                 progressFraction = progressFraction,
                 onTogglePlayPause = viewModel::toggleMiniPlayerPlayPause,
-                onPrevious = {},
-                onNext = {},
+                onPrevious = viewModel::skipPreviousInQueue,
+                onNext = viewModel::skipNextInQueue,
               )
             }
           }
@@ -171,8 +172,8 @@ fun LiloStudioRoot(
                 isPlaying = uiState.isPlaying,
                 progressFraction = progressFraction,
                 onTogglePlayPause = viewModel::toggleMiniPlayerPlayPause,
-                onPrevious = {},
-                onNext = {},
+                onPrevious = viewModel::skipPreviousInQueue,
+                onNext = viewModel::skipNextInQueue,
               )
             }
             NavigationBar(
@@ -247,7 +248,14 @@ private fun LiloNavHost(
       HomeScreen(uiState = uiState, onNavigate = onNavigate)
     }
     composable(MainDestination.LIBRARY.route) {
-      LibraryScreen(videos = uiState.videos)
+      LibraryScreen(
+        mediaItems = uiState.filteredMediaItems,
+        totalMediaCount = uiState.mediaItems.size,
+        audioCount = uiState.audioCount,
+        videoCount = uiState.videoCount,
+        selectedFilter = uiState.libraryFilter,
+        onFilterSelected = viewModel::setLibraryFilter,
+      )
     }
     composable(MainDestination.PLAYLISTS.route) {
       PlaylistsScreen(playlists = uiState.playlists)

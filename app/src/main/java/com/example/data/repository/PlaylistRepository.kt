@@ -2,7 +2,7 @@ package com.example.data.repository
 
 import com.example.data.local.db.PlaylistDao
 import com.example.data.local.db.PlaylistEntity
-import com.example.data.local.db.PlaylistEntryWithVideo
+import com.example.data.local.db.PlaylistEntryWithMedia
 import com.example.data.local.db.PlaylistSummary
 import kotlinx.coroutines.flow.Flow
 
@@ -12,7 +12,7 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
 
   fun observePlaylist(playlistId: Long): Flow<PlaylistEntity?> = playlistDao.observePlaylist(playlistId)
 
-  fun observePlaylistEntries(playlistId: Long): Flow<List<PlaylistEntryWithVideo>> =
+  fun observePlaylistEntries(playlistId: Long): Flow<List<PlaylistEntryWithMedia>> =
     playlistDao.observePlaylistEntries(playlistId)
 
   suspend fun createPlaylist(name: String, now: Long = System.currentTimeMillis()): Long {
@@ -32,6 +32,12 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
       playlistDao.renamePlaylist(playlistId = playlistId, name = trimmed, updatedAt = now)
     }
   }
+
+  suspend fun appendMedia(
+    playlistId: Long,
+    mediaIds: List<Long>,
+    now: Long = System.currentTimeMillis(),
+  ): List<Long> = playlistDao.appendMediaToPlaylist(playlistId, mediaIds, now)
 
   suspend fun deletePlaylist(playlistId: Long) {
     playlistDao.deletePlaylist(playlistId)

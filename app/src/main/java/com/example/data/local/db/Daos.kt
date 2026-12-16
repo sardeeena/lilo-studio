@@ -9,31 +9,70 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface VideoDao {
+interface MediaItemDao {
 
-  @Query("SELECT * FROM videos ORDER BY date_added DESC")
-  fun observeAllVideos(): Flow<List<VideoEntity>>
+  @Query("SELECT * FROM media_items ORDER BY date_added DESC")
+  fun observeAllMedia(): Flow<List<MediaItemEntity>>
 
-  @Query("SELECT * FROM videos ORDER BY date_added DESC LIMIT :limit")
-  fun observeRecentlyAdded(limit: Int = 10): Flow<List<VideoEntity>>
+  @Query("SELECT * FROM media_items WHERE media_type = :mediaType ORDER BY date_added DESC")
+  fun observeMediaByType(mediaType: MediaType): Flow<List<MediaItemEntity>>
 
-  @Query("SELECT * FROM videos WHERE id = :videoId")
-  suspend fun getById(videoId: Long): VideoEntity?
+  @Query("SELECT * FROM media_items WHERE media_type = 'AUDIO' ORDER BY date_added DESC")
+  fun observeAudioOnly(): Flow<List<MediaItemEntity>>
 
-  @Query("SELECT * FROM videos WHERE content_uri = :contentUri")
-  suspend fun getByContentUri(contentUri: String): VideoEntity?
+  @Query("SELECT * FROM media_items WHERE media_type = 'VIDEO' ORDER BY date_added DESC")
+  fun observeVideoOnly(): Flow<List<MediaItemEntity>>
+
+  @Query("SELECT * FROM media_items ORDER BY date_added DESC LIMIT :limit")
+  fun observeRecentlyAdded(limit: Int = 10): Flow<List<MediaItemEntity>>
+
+  @Query(
+    """
+    SELECT * FROM media_items
+    WHERE display_name LIKE '%' || :query || '%'
+       OR COALESCE(track_title, '') LIKE '%' || :query || '%'
+       OR COALESCE(artist, '') LIKE '%' || :query || '%'
+       OR COALESCE(album, '') LIKE '%' || :query || '%'
+    ORDER BY date_added DESC
+    """
+  )
+  fun searchMedia(query: String): Flow<List<MediaItemEntity>>
+
+  @Query(
+    """
+    SELECT * FROM media_items
+    WHERE media_type = :mediaType
+      AND (
+        display_name LIKE '%' || :query || '%'
+        OR COALESCE(track_title, '') LIKE '%' || :query || '%'
+        OR COALESCE(artist, '') LIKE '%' || :query || '%'
+        OR COALESCE(album, '') LIKE '%' || :query || '%'
+      )
+    ORDER BY date_added DESC
+    """
+  )
+  fun searchMediaByType(query: String, mediaType: MediaType): Flow<List<MediaItemEntity>>
+
+  @Query("SELECT * FROM media_items WHERE id = :mediaId")
+  suspend fun getById(mediaId: Long): MediaItemEntity?
+
+  @Query("SELECT * FROM media_items WHERE id = :mediaId")
+  fun observeById(mediaId: Long): Flow<MediaItemEntity?>
+
+  @Query("SELECT * FROM media_items WHERE content_uri = :contentUri")
+  suspend fun getByContentUri(contentUri: String): MediaItemEntity?
 
   @Insert(onConflict = OnConflictStrategy.IGNORE)
-  suspend fun insertIgnore(video: VideoEntity): Long
+  suspend fun insertIgnore(item: MediaItemEntity): Long
 
   @Update
-  suspend fun update(video: VideoEntity)
+  suspend fun update(item: MediaItemEntity)
 
-  @Query("UPDATE videos SET availability_status = :status WHERE id = :videoId")
-  suspend fun updateAvailability(videoId: Long, status: VideoAvailability)
+  @Query("UPDATE media_items SET availability_status = :status WHERE id = :mediaId")
+  suspend fun updateAvailability(mediaId: Long, status: MediaAvailability)
 
-  @Query("DELETE FROM videos WHERE id = :videoId")
-  suspend fun deleteById(videoId: Long)
+  @Query("DELETE FROM media_items WHERE id = :mediaId")
+  suspend fun deleteById(mediaId: Long)
 }
 
 @Dao
@@ -43,10 +82,12 @@ interface PlaylistDao {
     """
     SELECT p.*,
            COUNT(pe.id) AS entry_count,
-           COALESCE(SUM(v.duration), 0) AS total_duration
+           COALESCE(SUM(m.duration), 0) AS total_duration,
+           COALESCE(SUM(CASE WHEN m.media_type = 'AUDIO' THEN 1 ELSE 0 END), 0) AS audio_count,
+           COALESCE(SUM(CASE WHEN m.media_type = 'VIDEO' THEN 1 ELSE 0 END), 0) AS video_count
     FROM playlists p
     LEFT JOIN playlist_entries pe ON p.id = pe.playlist_id
-    LEFT JOIN videos v ON pe.video_id = v.id
+    LEFT JOIN media_items m ON pe.media_id = m.id
     GROUP BY p.id
     ORDER BY p.updated_at DESC
     """
@@ -61,7 +102,7 @@ interface PlaylistDao {
 
   @Transaction
   @Query("SELECT * FROM playlist_entries WHERE playlist_id = :playlistId ORDER BY position ASC")
-  fun observePlaylistEntries(playlistId: Long): Flow<List<PlaylistEntryWithVideo>>
+  fun observePlaylistEntries(playlistId: Long): Flow<List<PlaylistEntryWithMedia>>
 
   @Query("SELECT * FROM playlist_entries WHERE playlist_id = :playlistId ORDER BY position ASC")
   suspend fun getPlaylistEntriesSync(playlistId: Long): List<PlaylistEntryEntity>
@@ -100,18 +141,18 @@ interface PlaylistDao {
   suspend fun clearPlaylistEntries(playlistId: Long)
 
   @Transaction
-  suspend fun appendVideosToPlaylist(
+  suspend fun appendMediaToPlaylist(
     playlistId: Long,
-    videoIds: List<Long>,
+    mediaIds: List<Long>,
     timestamp: Long,
   ): List<Long> {
-    if (videoIds.isEmpty()) return emptyList()
+    if (mediaIds.isEmpty()) return emptyList()
     var nextPosition = getMaxPosition(playlistId) + 1
     val entries =
-      videoIds.map { videoId ->
+      mediaIds.map { mediaId ->
         PlaylistEntryEntity(
           playlistId = playlistId,
-          videoId = videoId,
+          mediaId = mediaId,
           position = nextPosition++,
           addedAt = timestamp,
         )
@@ -160,7 +201,7 @@ interface PlaybackStateDao {
 
   @Transaction
   @Query("SELECT * FROM queue_entries ORDER BY position ASC")
-  fun observeQueue(): Flow<List<QueueEntryWithVideo>>
+  fun observeQueue(): Flow<List<QueueEntryWithMedia>>
 
   @Query("SELECT * FROM queue_entries ORDER BY position ASC")
   suspend fun getQueueSync(): List<QueueEntryEntity>
@@ -191,16 +232,16 @@ interface FavoriteDao {
 
   @Transaction
   @Query("SELECT * FROM favorites ORDER BY created_at DESC")
-  fun observeFavorites(): Flow<List<FavoriteWithVideo>>
+  fun observeFavorites(): Flow<List<FavoriteWithMedia>>
 
-  @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE video_id = :videoId)")
-  fun observeIsFavorite(videoId: Long): Flow<Boolean>
+  @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE media_id = :mediaId)")
+  fun observeIsFavorite(mediaId: Long): Flow<Boolean>
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun addFavorite(favorite: FavoriteEntity)
 
-  @Query("DELETE FROM favorites WHERE video_id = :videoId")
-  suspend fun removeFavorite(videoId: Long)
+  @Query("DELETE FROM favorites WHERE media_id = :mediaId")
+  suspend fun removeFavorite(mediaId: Long)
 }
 
 @Dao
@@ -208,24 +249,24 @@ interface HistoryDao {
 
   @Transaction
   @Query("SELECT * FROM playback_history ORDER BY last_played_at DESC")
-  fun observeHistory(): Flow<List<HistoryWithVideo>>
+  fun observeHistory(): Flow<List<HistoryWithMedia>>
 
   @Transaction
   @Query("SELECT * FROM playback_history WHERE last_position > 0 ORDER BY last_played_at DESC LIMIT :limit")
-  fun observeContinueWatching(limit: Int = 10): Flow<List<HistoryWithVideo>>
+  fun observeContinueWatching(limit: Int = 10): Flow<List<HistoryWithMedia>>
 
   @Transaction
   @Query("SELECT * FROM playback_history ORDER BY last_played_at DESC LIMIT :limit")
-  fun observeRecentlyPlayed(limit: Int = 10): Flow<List<HistoryWithVideo>>
+  fun observeRecentlyPlayed(limit: Int = 10): Flow<List<HistoryWithMedia>>
 
-  @Query("SELECT * FROM playback_history WHERE video_id = :videoId")
-  suspend fun getHistoryForVideo(videoId: Long): PlaybackHistoryEntity?
+  @Query("SELECT * FROM playback_history WHERE media_id = :mediaId")
+  suspend fun getHistoryForMedia(mediaId: Long): PlaybackHistoryEntity?
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsertHistory(entry: PlaybackHistoryEntity)
 
-  @Query("DELETE FROM playback_history WHERE video_id = :videoId")
-  suspend fun deleteHistoryForVideo(videoId: Long)
+  @Query("DELETE FROM playback_history WHERE media_id = :mediaId")
+  suspend fun deleteHistoryForMedia(mediaId: Long)
 
   @Query("DELETE FROM playback_history")
   suspend fun clearHistory()

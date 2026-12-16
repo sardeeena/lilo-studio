@@ -19,7 +19,7 @@ class MainNavigationUiTest {
   @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
   @Test
-  fun `navigates across all six main destinations and updates settings`() {
+  fun `navigates across all six main destinations, filters library media types, and updates settings`() {
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("screen_home").assertIsDisplayed()
     composeRule.onNodeWithText("Lilo Studio").assertIsDisplayed()
@@ -27,6 +27,15 @@ class MainNavigationUiTest {
     composeRule.onNodeWithTag("nav_tab_library").performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("screen_library").assertIsDisplayed()
+    composeRule.onNodeWithTag("library_filter_audio").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("No Audio Files Indexed Yet").assertIsDisplayed()
+    composeRule.onNodeWithTag("library_filter_video").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("No Video Files Indexed Yet").assertIsDisplayed()
+    composeRule.onNodeWithTag("library_filter_all").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("No Local Media Indexed Yet").assertIsDisplayed()
 
     composeRule.onNodeWithTag("nav_tab_playlists").performClick()
     composeRule.waitForIdle()

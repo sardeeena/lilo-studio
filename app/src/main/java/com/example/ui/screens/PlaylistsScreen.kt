@@ -37,7 +37,7 @@ fun PlaylistsScreen(
   Column(modifier = modifier.fillMaxSize().testTag("screen_playlists")) {
     LiloStudioTopHeader(
       title = "Playlists",
-      subtitle = "AIMP3-inspired manual order & queue studio",
+      subtitle = "AIMP3-inspired mixed audio & video playlist studio",
     )
 
     LazyColumn(
@@ -53,7 +53,7 @@ fun PlaylistsScreen(
               icon = Icons.AutoMirrored.Filled.QueueMusic,
               title = "No Playlists Created Yet",
               description =
-                "The Room playlist schema is ready with stable entry IDs, duplicate-entry support, and transactional manual ordering. Full drag-and-drop playlist management arrives in Milestone 3.",
+                "The Room playlist schema is ready for mixed audio and video entries, stable IDs, duplicate-entry support, and transactional manual ordering. Full drag-and-drop playlist management arrives in Milestone 3.",
             )
           }
         }
@@ -91,7 +91,7 @@ fun PlaylistsScreen(
                   )
                   Text(
                     text =
-                      "${summary.entryCount} entries · ${formatDuration(summary.totalDuration)}",
+                      "${summary.entryCount} entries (${summary.audioCount} audio · ${summary.videoCount} video) · ${formatDuration(summary.totalDuration)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )

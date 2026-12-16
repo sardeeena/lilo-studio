@@ -41,7 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.local.db.QueueEntryWithVideo
+import com.example.data.local.db.MediaType
+import com.example.data.local.db.QueueEntryWithMedia
 
 @Composable
 fun LiloStudioTopHeader(
@@ -218,7 +219,7 @@ fun StudioEmptyState(
 
 @Composable
 fun MiniPlayerBar(
-  currentItem: QueueEntryWithVideo,
+  currentItem: QueueEntryWithMedia,
   queueIndex: Int,
   queueSize: Int,
   isPlaying: Boolean,
@@ -228,6 +229,11 @@ fun MiniPlayerBar(
   onNext: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val titleText =
+    currentItem.media.trackTitle?.takeIf { it.isNotBlank() } ?: currentItem.media.displayName
+  val subtitlePrefix =
+    if (currentItem.media.mediaType == MediaType.AUDIO) "Audio" else "Video"
+
   Surface(
     modifier = modifier.fillMaxWidth().testTag("mini_player_bar"),
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -261,14 +267,14 @@ fun MiniPlayerBar(
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = currentItem.video.displayName,
+            text = titleText,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = "Queue ${queueIndex + 1} of $queueSize",
+            text = "$subtitlePrefix · Queue ${queueIndex + 1} of $queueSize",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

@@ -8,7 +8,7 @@ import androidx.room.TypeConverters
 
 @Database(
   entities = [
-    VideoEntity::class,
+    MediaItemEntity::class,
     PlaylistEntity::class,
     PlaylistEntryEntity::class,
     QueueEntryEntity::class,
@@ -22,7 +22,7 @@ import androidx.room.TypeConverters
 @TypeConverters(Converters::class)
 abstract class LiloDatabase : RoomDatabase() {
 
-  abstract fun videoDao(): VideoDao
+  abstract fun mediaItemDao(): MediaItemDao
 
   abstract fun playlistDao(): PlaylistDao
 

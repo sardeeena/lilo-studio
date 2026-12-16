@@ -7,6 +7,8 @@ import com.example.data.preferences.liloPreferencesDataStore
 import com.example.data.repository.LibraryRepository
 import com.example.data.repository.PlaybackRepository
 import com.example.data.repository.PlaylistRepository
+import com.example.playback.PlaybackController
+import com.example.playback.SessionPlaybackController
 
 class AppContainer(context: Context) {
 
@@ -20,7 +22,7 @@ class AppContainer(context: Context) {
 
   val libraryRepository: LibraryRepository by lazy {
     LibraryRepository(
-      videoDao = database.videoDao(),
+      mediaItemDao = database.mediaItemDao(),
       favoriteDao = database.favoriteDao(),
       historyDao = database.historyDao(),
     )
@@ -32,5 +34,9 @@ class AppContainer(context: Context) {
 
   val playbackRepository: PlaybackRepository by lazy {
     PlaybackRepository(database.playbackStateDao())
+  }
+
+  val playbackController: PlaybackController by lazy {
+    SessionPlaybackController()
   }
 }

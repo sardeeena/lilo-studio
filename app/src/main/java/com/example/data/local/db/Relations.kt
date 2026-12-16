@@ -4,28 +4,30 @@ import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Relation
 
-data class PlaylistEntryWithVideo(
+data class PlaylistEntryWithMedia(
   @Embedded val entry: PlaylistEntryEntity,
-  @Relation(parentColumn = "video_id", entityColumn = "id") val video: VideoEntity,
+  @Relation(parentColumn = "media_id", entityColumn = "id") val media: MediaItemEntity,
 )
 
-data class QueueEntryWithVideo(
+data class QueueEntryWithMedia(
   @Embedded val entry: QueueEntryEntity,
-  @Relation(parentColumn = "video_id", entityColumn = "id") val video: VideoEntity,
+  @Relation(parentColumn = "media_id", entityColumn = "id") val media: MediaItemEntity,
 )
 
 data class PlaylistSummary(
   @Embedded val playlist: PlaylistEntity,
   @ColumnInfo(name = "entry_count") val entryCount: Int,
   @ColumnInfo(name = "total_duration") val totalDuration: Long,
+  @ColumnInfo(name = "audio_count") val audioCount: Int,
+  @ColumnInfo(name = "video_count") val videoCount: Int,
 )
 
-data class FavoriteWithVideo(
+data class FavoriteWithMedia(
   @Embedded val favorite: FavoriteEntity,
-  @Relation(parentColumn = "video_id", entityColumn = "id") val video: VideoEntity,
+  @Relation(parentColumn = "media_id", entityColumn = "id") val media: MediaItemEntity,
 )
 
-data class HistoryWithVideo(
+data class HistoryWithMedia(
   @Embedded val history: PlaybackHistoryEntity,
-  @Relation(parentColumn = "video_id", entityColumn = "id") val video: VideoEntity,
+  @Relation(parentColumn = "media_id", entityColumn = "id") val media: MediaItemEntity,
 )

@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.outlined.VideoFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,20 +26,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.local.db.HistoryWithVideo
+import com.example.data.local.db.HistoryWithMedia
+import com.example.data.local.db.MediaType
 import com.example.ui.components.LiloStudioTopHeader
 import com.example.ui.components.StudioEmptyState
 import com.example.ui.components.formatDuration
 
 @Composable
 fun HistoryScreen(
-  history: List<HistoryWithVideo>,
+  history: List<HistoryWithMedia>,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier.fillMaxSize().testTag("screen_history")) {
     LiloStudioTopHeader(
       title = "History",
-      subtitle = "On-device playback timeline & resume markers",
+      subtitle = "On-device audio & video playback timeline",
     )
 
     LazyColumn(
@@ -53,12 +56,12 @@ fun HistoryScreen(
               icon = Icons.Filled.History,
               title = "No Playback History Yet",
               description =
-                "Once you start watching local videos, Lilo Studio automatically saves your resume position and play count in the local database.",
+                "Once you start playing local audio or video files, Lilo Studio automatically saves your resume position and play count in the local database.",
             )
           }
         }
       } else {
-        items(history, key = { it.video.id }) { item ->
+        items(history, key = { it.media.id }) { item ->
           Box(modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth()) {
             Surface(
               modifier = Modifier.fillMaxWidth(),
@@ -76,14 +79,19 @@ fun HistoryScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
                 Icon(
-                  imageVector = Icons.Filled.History,
-                  contentDescription = null,
+                  imageVector =
+                    if (item.media.mediaType == MediaType.AUDIO) {
+                      Icons.Filled.AudioFile
+                    } else {
+                      Icons.Outlined.VideoFile
+                    },
+                  contentDescription = item.media.mediaType.label,
                   tint = MaterialTheme.colorScheme.primary,
                   modifier = Modifier.size(24.dp),
                 )
                 Column(modifier = Modifier.weight(1f)) {
                   Text(
-                    text = item.video.displayName,
+                    text = item.media.trackTitle?.takeIf { it.isNotBlank() } ?: item.media.displayName,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -91,7 +99,7 @@ fun HistoryScreen(
                   )
                   Text(
                     text =
-                      "Position ${formatDuration(item.history.lastPosition)} · ${item.history.playCount} plays",
+                      "${item.media.mediaType.label} · Position ${formatDuration(item.history.lastPosition)} · ${item.history.playCount} plays",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
