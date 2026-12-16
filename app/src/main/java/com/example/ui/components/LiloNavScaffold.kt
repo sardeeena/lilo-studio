@@ -199,7 +199,7 @@ fun LiloStudioRoot(
   }
 
   val currentQueueItem = uiState.currentQueueItem
-  val showMiniVideo = currentQueueItem?.media?.mediaType == MediaType.VIDEO && currentQueueItem.entry.id != dismissedMiniVideoEntryId && currentNavDestination?.route != ROUTE_PLAYER
+  val showMiniVideo = currentQueueItem?.media?.mediaType == MediaType.VIDEO && currentQueueItem?.entry?.id != dismissedMiniVideoEntryId && currentNavDestination?.route != ROUTE_PLAYER
   val currentQueueIndex =
     if (currentQueueItem != null) {
       uiState.queue.indexOfFirst { it.entry.id == currentQueueItem.entry.id }.coerceAtLeast(0)
@@ -384,7 +384,7 @@ fun LiloStudioRoot(
             onOpenPlaylist = openPlaylist,
             onOpenQueue = openQueue,
           )
-          if (currentQueueItem?.media?.mediaType == MediaType.VIDEO && currentNavDestination?.route != ROUTE_PLAYER) {
+          if (showMiniVideo) {
             MiniVideoPlayerOverlay(
               viewModel = viewModel,
               onExpand = openPlayer,
