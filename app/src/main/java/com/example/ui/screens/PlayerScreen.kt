@@ -191,6 +191,37 @@ fun PlayerScreen(
           )
           Text("${(volume * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
         }
+        listOf(
+          Triple("BASS", bassGain, "bass"),
+          Triple("MID", midGain, "mid"),
+          Triple("TREBLE", trebleGain, "treble"),
+        ).forEach { (label, gain, band) ->
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              label,
+              modifier = Modifier.width(54.dp),
+              color = androidx.compose.ui.graphics.Color.White,
+              style = MaterialTheme.typography.labelSmall,
+            )
+            Slider(
+              value = gain,
+              onValueChange = { viewModel.setEqualizerGain(band, it) },
+              valueRange = -10f..10f,
+              modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+              enabled = current != null,
+            )
+            Text(
+              "${gain.toInt()} dB",
+              modifier = Modifier.width(48.dp),
+              color = androidx.compose.ui.graphics.Color.White,
+              style = MaterialTheme.typography.labelSmall,
+              textAlign = TextAlign.End,
+            )
+          }
+        }
       }
     }
   } else {
