@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -41,6 +46,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -85,11 +95,21 @@ import com.example.ui.theme.StudioMagenta
 private fun MiniVideoPlayerOverlay(
   viewModel: MainViewModel,
   onExpand: () -> Unit,
+  onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var wide by remember { mutableStateOf(false) }
+  var dragOffset by remember { mutableStateOf(IntOffset.Zero) }
   Surface(
-    modifier = modifier.width(if (wide) 320.dp else 220.dp),
+    modifier = modifier
+      .offset { dragOffset }
+      .pointerInput(Unit) {
+        detectDragGestures { change, dragAmount ->
+          change.consume()
+          dragOffset += dragAmount.round()
+        }
+      }
+      .width(if (wide) 320.dp else 220.dp),
     shape = MaterialTheme.shapes.large,
     color = androidx.compose.ui.graphics.Color.Black,
     shadowElevation = 12.dp,
@@ -111,11 +131,14 @@ private fun MiniVideoPlayerOverlay(
         modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
       ) {
-        TextButton(onClick = { wide = !wide }) {
-          Text(if (wide) "SMALL" else "WIDE", color = androidx.compose.ui.graphics.Color.White)
+        IconButton(onClick = { wide = !wide }) {
+          Text(if (wide) "S" else "W", color = androidx.compose.ui.graphics.Color.White)
         }
-        TextButton(onClick = onExpand) {
-          Text("OPEN", color = androidx.compose.ui.graphics.Color.White)
+        IconButton(onClick = onExpand) {
+          Icon(Icons.Filled.OpenInFull, contentDescription = "Open full player", tint = androidx.compose.ui.graphics.Color.White)
+        }
+        IconButton(onClick = onDismiss) {
+          Icon(Icons.Filled.Close, contentDescription = "Hide mini player", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
     }
@@ -137,6 +160,7 @@ fun LiloStudioRoot(
   modifier: Modifier = Modifier,
   navController: NavHostController = rememberNavController(),
 ) {
+  var dismissedMiniVideoEntryId by remember { mutableStateOf<Long?>(null) }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentNavDestination = backStackEntry?.destination
   val snackbarHostState = remember { SnackbarHostState() }
@@ -176,6 +200,7 @@ fun LiloStudioRoot(
   }
 
   val currentQueueItem = uiState.currentQueueItem
+  val showMiniVideo = currentQueueItem?.media?.mediaType == MediaType.VIDEO && currentQueueItem.entry.id != dismissedMiniVideoEntryId && currentNavDestination?.route != ROUTE_PLAYER
   val currentQueueIndex =
     if (currentQueueItem != null) {
       uiState.queue.indexOfFirst { it.entry.id == currentQueueItem.entry.id }.coerceAtLeast(0)
@@ -261,10 +286,11 @@ fun LiloStudioRoot(
                 onOpenPlaylist = openPlaylist,
                 onOpenQueue = openQueue,
               )
-              if (currentQueueItem?.media?.mediaType == MediaType.VIDEO && currentNavDestination?.route != ROUTE_PLAYER) {
+              if (showMiniVideo) {
                 MiniVideoPlayerOverlay(
                   viewModel = viewModel,
                   onExpand = openPlayer,
+                  onDismiss = { dismissedMiniVideoEntryId = currentQueueItem?.entry?.id },
                   modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp),
                 )
               }
@@ -363,6 +389,7 @@ fun LiloStudioRoot(
             MiniVideoPlayerOverlay(
               viewModel = viewModel,
               onExpand = openPlayer,
+              onDismiss = { dismissedMiniVideoEntryId = currentQueueItem?.entry?.id },
               modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(12.dp),
             )
           }
