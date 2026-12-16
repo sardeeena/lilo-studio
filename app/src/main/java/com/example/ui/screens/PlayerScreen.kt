@@ -34,7 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
@@ -63,7 +63,7 @@ fun PlayerScreen(
   onBack: () -> Unit,
   onOpenQueue: () -> Unit,
 ) {
-  var performanceLock by rememberSaveable { mutableStateOf(false) }
+  var performanceLock by remember { mutableStateOf(false) }
   val hostView = LocalView.current
   DisposableEffect(hostView, performanceLock) {
     hostView.keepScreenOn = performanceLock
