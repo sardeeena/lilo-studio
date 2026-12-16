@@ -741,71 +741,103 @@ private fun FolderContentsSheet(
   onPlay: (Long) -> Unit,
   onReorder: (List<Long>) -> Unit,
 ) {
+  var currentPath by remember(folder.id) { mutableStateOf("") }
   var sortMode by remember(folder.id) { mutableStateOf("MANUAL") }
-  var manualOrderIds by remember(folder.id, mediaItems) { mutableStateOf(mediaItems.sortedBy { it.folderOrder }.map { it.id }) }
+  val prefix = if (currentPath.isBlank()) "" else "$currentPath/"
+  val childFolders = remember(mediaItems, currentPath) {
+    mediaItems.mapNotNull { item ->
+      val path = item.folderPath
+      if (!path.startsWith(prefix) || path == currentPath) null
+      else path.removePrefix(prefix).substringBefore('/').takeIf { it.isNotBlank() }
+    }.distinct().sortedBy { it.lowercase() }
+  }
+  val currentItems = remember(mediaItems, currentPath) {
+    mediaItems.filter { it.folderPath == currentPath }
+  }
+  var manualOrderIds by remember(folder.id, currentPath, currentItems) {
+    mutableStateOf(currentItems.sortedBy { it.folderOrder }.map { it.id })
+  }
   val orderedItems = when (sortMode) {
-    "NAME" -> mediaItems.sortedBy { it.displayName.lowercase() }
-    "RECENT" -> mediaItems.sortedByDescending { it.dateAdded }
+    "NAME" -> currentItems.sortedBy { it.displayName.lowercase() }
+    "RECENT" -> currentItems.sortedByDescending { it.dateAdded }
     else -> {
-      val byId = mediaItems.associateBy { it.id }
-      manualOrderIds.mapNotNull { byId[it] } + mediaItems.filter { it.id !in manualOrderIds }
+      val byId = currentItems.associateBy { it.id }
+      manualOrderIds.mapNotNull { byId[it] } + currentItems.filter { it.id !in manualOrderIds }
     }
+  }
+  BackHandler(enabled = currentPath.isNotBlank()) {
+    currentPath = currentPath.substringBeforeLast('/', "")
   }
   ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
       Text(folder.displayName, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-      Text("${mediaItems.size} indexed media items", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(if (currentPath.isBlank()) "Root folder" else currentPath, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      if (currentPath.isNotBlank()) {
+        TextButton(onClick = { currentPath = currentPath.substringBeforeLast('/', "") }) { Text("← Parent folder") }
+      }
+      Text(currentItems.size.toString() + " media items · " + childFolders.size.toString() + " subfolders", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = sortMode == "MANUAL", onClick = { sortMode = "MANUAL" }, label = { Text("Manual order") })
         FilterChip(selected = sortMode == "NAME", onClick = { sortMode = "NAME" }, label = { Text("Name") })
         FilterChip(selected = sortMode == "RECENT", onClick = { sortMode = "RECENT" }, label = { Text("Recently added") })
       }
-      if (orderedItems.isEmpty()) {
-        Text("No indexed media found in this folder.", modifier = Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-      } else {
-        LazyColumn(modifier = Modifier.fillMaxWidth().height(420.dp)) {
-          items(orderedItems, key = { it.id }) { item ->
-            val itemIndex = orderedItems.indexOfFirst { it.id == item.id }
-            Row(
-              modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onPlay(item.id) }, onLongClick = { onPlay(item.id) }).padding(vertical = 10.dp, horizontal = 4.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              Icon(if (item.mediaType == MediaType.VIDEO) Icons.Filled.FolderOpen else Icons.Filled.NoteAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-              Column(modifier = Modifier.weight(1f)) {
-                Text(item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-                Text("${item.mediaType.label} · ${formatDuration(item.duration)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-              if (sortMode == "MANUAL") {
-                TextButton(
-                  onClick = {
-                    val next = manualOrderIds.toMutableList()
-                    if (itemIndex > 0) {
-                      val moved = next.removeAt(itemIndex)
-                      next.add(itemIndex - 1, moved)
-                      manualOrderIds = next
-                      onReorder(next)
-                    }
-                  },
-                  enabled = itemIndex > 0,
-                ) { Text("↑") }
-                TextButton(
-                  onClick = {
-                    val next = manualOrderIds.toMutableList()
-                    if (itemIndex < next.lastIndex) {
-                      val moved = next.removeAt(itemIndex)
-                      next.add(itemIndex + 1, moved)
-                      manualOrderIds = next
-                      onReorder(next)
-                    }
-                  },
-                  enabled = itemIndex < orderedItems.lastIndex,
-                ) { Text("↓") }
-              }
-              TextButton(onClick = { onPlay(item.id) }, enabled = item.availabilityStatus == MediaAvailability.AVAILABLE) { Text("Play") }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+      LazyColumn(modifier = Modifier.fillMaxWidth().height(420.dp)) {
+        items(childFolders, key = { "folder:$it" }) { child ->
+          val targetPath = if (currentPath.isBlank()) child else "$currentPath/$child"
+          Row(
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { currentPath = targetPath }, onLongClick = { currentPath = targetPath }).padding(vertical = 12.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(child, modifier = Modifier.weight(1f).padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurface)
+            TextButton(onClick = { currentPath = targetPath }) { Text("Open") }
           }
+          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        items(orderedItems, key = { it.id }) { item ->
+          val itemIndex = orderedItems.indexOfFirst { it.id == item.id }
+          Row(
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onPlay(item.id) }, onLongClick = { onPlay(item.id) }).padding(vertical = 10.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Icon(if (item.mediaType == MediaType.VIDEO) Icons.Filled.FolderOpen else Icons.Filled.NoteAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(modifier = Modifier.weight(1f)) {
+              Text(item.trackTitle?.takeIf { it.isNotBlank() } ?: item.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+              Text(item.mediaType.label + " · " + formatDuration(item.duration), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (sortMode == "MANUAL") {
+              TextButton(
+                onClick = {
+                  val next = manualOrderIds.toMutableList()
+                  if (itemIndex > 0) {
+                    val moved = next.removeAt(itemIndex)
+                    next.add(itemIndex - 1, moved)
+                    manualOrderIds = next
+                    onReorder(next)
+                  }
+                },
+                enabled = itemIndex > 0,
+              ) { Text("↑") }
+              TextButton(
+                onClick = {
+                  val next = manualOrderIds.toMutableList()
+                  if (itemIndex < next.lastIndex) {
+                    val moved = next.removeAt(itemIndex)
+                    next.add(itemIndex + 1, moved)
+                    manualOrderIds = next
+                    onReorder(next)
+                  }
+                },
+                enabled = itemIndex < orderedItems.lastIndex,
+              ) { Text("↓") }
+            }
+            TextButton(onClick = { onPlay(item.id) }, enabled = item.availabilityStatus == MediaAvailability.AVAILABLE) { Text("Play") }
+          }
+          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        if (childFolders.isEmpty() && orderedItems.isEmpty()) {
+          item { Text("No indexed media found in this folder.", modifier = Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
       }
       Spacer(Modifier.height(20.dp))
