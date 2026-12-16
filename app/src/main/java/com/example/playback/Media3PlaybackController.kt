@@ -3,6 +3,7 @@ package com.example.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -10,6 +11,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.media3.session.SessionCommand
 import com.example.data.local.db.QueueEntryWithMedia
 import com.example.data.local.db.RepeatMode
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +50,12 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   private var shuffleSeed = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED
   private var repeatMode = RepeatMode.OFF
   private var playbackSpeed = 1.0f
+  private var playbackVolume = 1.0f
+  private val equalizerGainsDb = mutableMapOf(
+    LiloPlaybackService.BAND_BASS to 0f,
+    LiloPlaybackService.BAND_MID to 0f,
+    LiloPlaybackService.BAND_TREBLE to 0f,
+  )
   private var desiredPlayWhenReady = false
   private var appliedMediaIds: List<String> = emptyList()
   private var appliedCurrentEntryId: Long? = null
@@ -64,6 +72,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
         if (id != null) currentEntryId = id
         mediaController?.let(::publish)
       }
+
     }
 
   private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
@@ -125,7 +134,9 @@ class Media3PlaybackController(context: Context) : PlaybackController {
             mediaController = controller
             controller.addListener(listener)
             controller.setPlaybackSpeed(playbackSpeed)
+            controller.volume = playbackVolume
             applyQueue()
+            applyEqualizerGains()
             if (desiredPlayWhenReady) controller.play()
             publish(controller)
             reconnectJob?.cancel()
@@ -205,7 +216,13 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
   override fun play() {
     desiredPlayWhenReady = true
-    mediaController?.play()
+    mediaController?.let { player ->
+      if (player.playbackState == Player.STATE_ENDED || player.playerError != null) {
+        player.seekTo(0L)
+        if (player.playerError != null) player.prepare()
+      }
+      player.play()
+    }
   }
 
   override fun pause() {
@@ -214,9 +231,40 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   }
 
   override fun togglePlayPause() {
-    mediaController?.let {
-      if (it.playWhenReady) pause() else play()
+    mediaController?.let { player ->
+      if (player.isPlaying) pause() else play()
+    } ?: run {
+      desiredPlayWhenReady = !desiredPlayWhenReady
+      if (desiredPlayWhenReady) connectController()
     }
+  }
+
+  override fun setVolume(volume: Float) {
+    playbackVolume = volume.coerceIn(0f, 1f)
+    mediaController?.volume = playbackVolume
+  }
+
+  override fun setEqualizerGain(band: String, gainDb: Float) {
+    if (band !in setOf(LiloPlaybackService.BAND_BASS, LiloPlaybackService.BAND_MID, LiloPlaybackService.BAND_TREBLE)) return
+    val safeGain = gainDb.coerceIn(-10f, 10f)
+    equalizerGainsDb[band] = safeGain
+    sendEqualizerGain(band, safeGain)
+  }
+
+  // Keep the last UI values locally so a restarted/reconnected service receives them again.
+  private fun applyEqualizerGains() {
+    equalizerGainsDb.forEach { (band, gainDb) -> sendEqualizerGain(band, gainDb) }
+  }
+
+  private fun sendEqualizerGain(band: String, gainDb: Float) {
+    val args = Bundle().apply {
+      putString(LiloPlaybackService.KEY_EQ_BAND, band)
+      putFloat(LiloPlaybackService.KEY_EQ_GAIN_DB, gainDb)
+    }
+    mediaController?.sendCustomCommand(
+      SessionCommand(LiloPlaybackService.ACTION_SET_EQ, Bundle.EMPTY),
+      args,
+    )
   }
 
   override fun seekTo(positionMs: Long) {
@@ -226,11 +274,27 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   }
 
   override fun skipNext() {
-    mediaController?.seekToNextMediaItem()
+    mediaController?.let { player ->
+      if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+      else if (repeatMode == RepeatMode.ALL && player.mediaItemCount > 0) {
+        player.seekTo(0, 0L)
+        player.play()
+      }
+    }
   }
 
   override fun skipPrevious() {
-    mediaController?.seekToPreviousMediaItem()
+    mediaController?.let { player ->
+      if (player.currentPosition > 3_000L) {
+        player.seekTo(0L)
+        player.play()
+      } else if (player.hasPreviousMediaItem()) {
+        player.seekToPreviousMediaItem()
+      } else if (player.mediaItemCount > 0) {
+        player.seekTo(0, 0L)
+        player.play()
+      }
+    }
   }
 
   override fun setPlaybackSpeed(speed: Float) {
@@ -304,6 +368,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
     player.setMediaItems(mediaItems, startIndex, startPosition)
     player.setPlaybackSpeed(playbackSpeed)
+    player.volume = playbackVolume
     player.repeatMode =
       when (repeatMode) {
         RepeatMode.OFF -> Player.REPEAT_MODE_OFF

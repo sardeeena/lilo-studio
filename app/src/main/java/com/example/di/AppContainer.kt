@@ -62,6 +62,8 @@ class AppContainer(context: Context) {
       historyDao = database.historyDao(),
       scanner = mediaLibraryScanner,
       thumbnailGenerator = thumbnailGenerator,
+      documentAccessor = documentAccessor,
+      database = database,
     )
   }
 

@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -37,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -72,6 +78,7 @@ fun PlayerScreen(
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
   BackHandler(enabled = videoFullscreen || performanceLock) {
     if (videoFullscreen) videoFullscreen = false
+    else if (performanceLock) performanceLock = false
   }
   val hostView = LocalView.current
   val context = LocalContext.current
@@ -88,6 +95,9 @@ fun PlayerScreen(
   val duration = (uiState.playbackDurationMs.takeIf { it > 0L } ?: current?.media?.duration ?: 0L).coerceAtLeast(0L)
   val position = uiState.playbackPositionMs.coerceIn(0L, duration)
   val isVideo = current?.media?.mediaType == MediaType.VIDEO
+  val bassGain by viewModel.bassGainDb.collectAsStateWithLifecycle()
+  val midGain by viewModel.midGainDb.collectAsStateWithLifecycle()
+  val trebleGain by viewModel.trebleGainDb.collectAsStateWithLifecycle()
 
   if (isVideo && videoFullscreen) {
     Box(
@@ -112,11 +122,11 @@ fun PlayerScreen(
         modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        TextButton(onClick = { videoFullscreen = false }) {
-          Text("EXIT FULLSCREEN")
+        IconButton(onClick = { videoFullscreen = false }) {
+          Icon(Icons.Filled.FullscreenExit, contentDescription = "Exit fullscreen", tint = androidx.compose.ui.graphics.Color.White)
         }
-        TextButton(onClick = onBack, enabled = !performanceLock) {
-          Text("MINIMIZE")
+        IconButton(onClick = { videoFullscreen = false }, enabled = !performanceLock) {
+          Icon(Icons.Filled.AspectRatio, contentDescription = "Return to player controls", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
       Row(
@@ -151,9 +161,8 @@ fun PlayerScreen(
     ) {
       if (!performanceLock) {
         if (isVideo) {
-          TextButton(onClick = onBack) {
-            Icon(Icons.Filled.ArrowBack, contentDescription = null)
-            Text("MINIMIZE")
+          IconButton(onClick = onBack) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = "Minimize video")
           }
         } else {
           IconButton(onClick = onBack) {
@@ -165,21 +174,20 @@ fun PlayerScreen(
       }
       Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
       Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { performanceLock = !performanceLock }) {
-          Text(if (performanceLock) "UNLOCK" else "STAGE LOCK")
+        IconButton(onClick = { performanceLock = !performanceLock }) {
+          Icon(if (performanceLock) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (performanceLock) "Unlock stage controls" else "Lock stage controls")
         }
         if (isVideo) {
-          TextButton(onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT }) {
-            Text(if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "FIT" else "FILL")
+          IconButton(onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT }) {
+            Icon(Icons.Filled.AspectRatio, contentDescription = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "Fill video" else "Fit video")
           }
-          TextButton(onClick = { videoFullscreen = !videoFullscreen }) {
-            Text(if (videoFullscreen) "EXIT FULL" else "FULLSCREEN")
+          IconButton(onClick = { videoFullscreen = !videoFullscreen }) {
+            Icon(if (videoFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, contentDescription = if (videoFullscreen) "Exit fullscreen" else "Fullscreen")
           }
         }
         if (!performanceLock && !videoFullscreen) {
-          TextButton(onClick = onOpenQueue) {
-            Icon(Icons.Filled.QueueMusic, contentDescription = null)
-            Text("Queue")
+          IconButton(onClick = onOpenQueue) {
+            Icon(Icons.Filled.QueueMusic, contentDescription = "Open queue")
           }
         }
       }
@@ -250,6 +258,42 @@ fun PlayerScreen(
           },
           enabled = current != null && !performanceLock && viewModel.mediaPlayer != null,
         ) { Text("SUBTITLES") }
+      }
+    }
+
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Text("VOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      var volume by remember(viewModel) { mutableStateOf(1f) }
+      Slider(
+        value = volume,
+        onValueChange = {
+          volume = it
+          viewModel.setPlaybackVolume(it)
+        },
+        valueRange = 0f..1f,
+        modifier = Modifier.weight(1f),
+        enabled = current != null,
+      )
+      Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 6.dp),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Text("EQUALIZER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+      EqualizerGainRow("Bass", bassGain, current != null && !performanceLock) {
+        viewModel.setEqualizerGain("bass", it)
+      }
+      EqualizerGainRow("Mid", midGain, current != null && !performanceLock) {
+        viewModel.setEqualizerGain("mid", it)
+      }
+      EqualizerGainRow("Treble", trebleGain, current != null && !performanceLock) {
+        viewModel.setEqualizerGain("treble", it)
       }
     }
 
@@ -348,5 +392,37 @@ fun PlayerScreen(
       )
     }
   }
+  }
+}
+
+
+@Composable
+private fun EqualizerGainRow(
+  label: String,
+  gainDb: Float,
+  enabled: Boolean,
+  onGainChange: (Float) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Text(label, modifier = Modifier.size(width = 48.dp, height = 24.dp), style = MaterialTheme.typography.labelMedium)
+    Slider(
+      value = gainDb,
+      onValueChange = onGainChange,
+      valueRange = -10f..10f,
+      steps = 19,
+      modifier = Modifier.weight(1f),
+      enabled = enabled,
+    )
+    Text(
+      String.format(java.util.Locale.US, "%+.0f dB", gainDb),
+      modifier = Modifier.size(width = 52.dp, height = 24.dp),
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.End,
+    )
   }
 }

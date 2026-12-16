@@ -59,7 +59,17 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all { testTask ->
+        // Robolectric downloads the Android framework jar at test runtime.
+        // Use Maven Central's canonical endpoint instead of repo1.maven.org,
+        // which is intermittently unavailable in GitHub-hosted runners.
+        testTask.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
