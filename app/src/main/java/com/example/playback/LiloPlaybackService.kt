@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -54,13 +55,13 @@ class LiloPlaybackService : MediaSessionService() {
       args: Bundle,
     ): ListenableFuture<SessionResult> {
       if (customCommand.customAction != ACTION_SET_EQ) {
-        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+        return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
       }
 
       val band = args.getString(KEY_EQ_BAND)
       val gainDb = args.getFloat(KEY_EQ_GAIN_DB, Float.NaN)
       if (band == null || !requestedGainsMb.containsKey(band) || !gainDb.isFinite()) {
-        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+        return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
       }
 
       requestedGainsMb[band] = (gainDb.coerceIn(-10f, 10f) * 100f).toInt()
