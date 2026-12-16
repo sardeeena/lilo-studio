@@ -66,37 +66,31 @@ class Media3PlaybackController(context: Context) : PlaybackController {
       }
     }
 
-  private val controllerFuture =
-    MediaController.Builder(
-        appContext,
-        SessionToken(appContext, ComponentName(appContext, LiloPlaybackService::class.java)),
-      )
-      .buildAsync()
+  private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+  private var reconnectJob: kotlinx.coroutines.Job? = null
+
+  private val controllerListener =
+    object : MediaController.Listener {
+      override fun onDisconnected(controller: MediaController) {
+        if (mediaController !== controller || released) return
+        currentPositionMs = controller.currentPosition.coerceAtLeast(0L)
+        controller.removeListener(listener)
+        mediaController = null
+        appliedMediaIds = emptyList()
+        appliedCurrentEntryId = null
+        _session.update {
+          it.copy(
+            status = if (desiredPlayWhenReady) PlaybackStatus.BUFFERING else PlaybackStatus.PAUSED,
+            positionMs = currentPositionMs,
+            errorMessage = "Playback service disconnected. Reconnecting…",
+          )
+        }
+        scheduleReconnect()
+      }
+    }
 
   init {
-    controllerFuture.addListener(
-      {
-        if (released) return@addListener
-        runCatching { controllerFuture.get() }
-          .onSuccess { controller ->
-            mediaController = controller
-            controller.addListener(listener)
-            controller.setPlaybackSpeed(playbackSpeed)
-            applyQueue()
-            if (desiredPlayWhenReady) controller.play()
-            publish(controller)
-          }
-          .onFailure { error ->
-            _session.update {
-              it.copy(
-                status = PlaybackStatus.ERROR,
-                errorMessage = error.message ?: "Unable to connect to the playback service",
-              )
-            }
-          }
-      },
-      ContextCompat.getMainExecutor(appContext),
-    )
+    connectController()
 
     // Media3 does not emit a listener callback for every playback-position tick.
     // Publish lightweight snapshots while a media item is active so the UI and
@@ -105,6 +99,59 @@ class Media3PlaybackController(context: Context) : PlaybackController {
       while (isActive) {
         mediaController?.let(::publish)
         delay(500L)
+      }
+    }
+  }
+
+  private fun connectController() {
+    if (released || mediaController != null || controllerFuture != null) return
+    val future =
+      MediaController.Builder(
+          appContext,
+          SessionToken(appContext, ComponentName(appContext, LiloPlaybackService::class.java)),
+        )
+        .setListener(controllerListener)
+        .buildAsync()
+    controllerFuture = future
+    future.addListener(
+      {
+        if (released || controllerFuture !== future) {
+          MediaController.releaseFuture(future)
+          return@addListener
+        }
+        runCatching { future.get() }
+          .onSuccess { controller ->
+            controllerFuture = null
+            mediaController = controller
+            controller.addListener(listener)
+            controller.setPlaybackSpeed(playbackSpeed)
+            applyQueue()
+            if (desiredPlayWhenReady) controller.play()
+            publish(controller)
+            reconnectJob?.cancel()
+            reconnectJob = null
+          }
+          .onFailure { error ->
+            controllerFuture = null
+            _session.update {
+              it.copy(
+                status = PlaybackStatus.ERROR,
+                errorMessage = error.message ?: "Unable to connect to the playback service",
+              )
+            }
+            scheduleReconnect()
+          }
+      },
+      ContextCompat.getMainExecutor(appContext),
+    )
+  }
+
+  private fun scheduleReconnect() {
+    if (released || reconnectJob?.isActive == true) return
+    reconnectJob = scope.launch {
+      while (isActive && !released && mediaController == null) {
+        delay(2_000L)
+        connectController()
       }
     }
   }
@@ -214,9 +261,12 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
   override fun release() {
     released = true
+    reconnectJob?.cancel()
+    reconnectJob = null
     mediaController?.removeListener(listener)
     mediaController = null
-    MediaController.releaseFuture(controllerFuture)
+    controllerFuture?.let(MediaController::releaseFuture)
+    controllerFuture = null
     scope.cancel()
     _session.value = PlaybackSessionSnapshot()
   }

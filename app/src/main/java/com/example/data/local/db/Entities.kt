@@ -34,6 +34,7 @@ data class MediaItemEntity(
   @ColumnInfo(name = "source_tree_uri") val sourceTreeUri: String? = null,
   @ColumnInfo(name = "thumbnail_path") val thumbnailPath: String? = null,
   @ColumnInfo(name = "folder_order", defaultValue = "0") val folderOrder: Int = 0,
+  @ColumnInfo(name = "folder_path", defaultValue = "''") val folderPath: String = "",
 )
 
 @Entity(
