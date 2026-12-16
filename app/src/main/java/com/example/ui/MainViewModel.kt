@@ -40,6 +40,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -138,16 +140,24 @@ class MainViewModel(
       playbackController.session,
       shuffleSeedState,
     ) { queue, playbackState, session, seed ->
+      val activeEntryId = session.currentEntry?.entry?.id ?: playbackState.currentEntryId
+      val activePosition =
+        if (session.currentEntry != null) session.positionMs else playbackState.currentPosition
       playbackController.bindQueue(
         queue = queue,
-        currentEntryId = playbackState.currentEntryId,
-        positionMs = playbackState.currentPosition,
+        currentEntryId = activeEntryId,
+        positionMs = activePosition,
       )
       playbackController.setRepeatMode(playbackState.repeatMode)
       playbackController.setShuffleEnabled(playbackState.shuffleEnabled, seed)
       PlaybackBundle(
         queue = queue,
-        playbackState = playbackState,
+        playbackState =
+          playbackState.copy(
+            currentEntryId = activeEntryId,
+            currentPosition = activePosition,
+            playbackSpeed = session.playbackSpeed,
+          ),
         shuffleSeed = seed,
         isPlaying = session.status == PlaybackStatus.PLAYING,
       )
@@ -155,6 +165,24 @@ class MainViewModel(
 
   private val scanProgressFlow =
     libraryRepository.scanProgress ?: MutableStateFlow(ScanProgress())
+
+  init {
+    // Persist active queue identity and real ExoPlayer position for resume.
+    // Distinct snapshots prevent redundant Room writes.
+    viewModelScope.launch {
+      playbackController.session
+        .map { snapshot ->
+          val entryId = snapshot.currentEntry?.entry?.id
+          if (entryId == null) null else entryId to snapshot.positionMs
+        }
+        .distinctUntilChanged()
+        .collect { position ->
+          if (position != null) {
+            playbackRepository.savePlaybackPosition(position.first, position.second)
+          }
+        }
+    }
+  }
 
   val uiState: StateFlow<MainUiState> =
     combine(
@@ -486,9 +514,16 @@ class MainViewModel(
   }
 
   fun selectCurrentQueueEntry(queueEntryId: Long) {
-    viewModelScope.launch {
-      playbackRepository.setCurrentQueueEntry(queueEntryId)
-    }
+    playbackController.playEntry(queueEntryId)
+  }
+
+  fun togglePlayback() {
+    playbackController.togglePlayPause()
+  }
+
+  fun setPlaybackSpeed(speed: Float) {
+    playbackController.setPlaybackSpeed(speed)
+    viewModelScope.launch { preferencesRepository.setDefaultPlaybackSpeed(speed) }
   }
 
   fun toggleQueueShuffle() {
@@ -562,30 +597,11 @@ class MainViewModel(
   }
 
   fun skipNextInQueue() {
-    val state = uiState.value
-    val next =
-      QueueOrderPlanner.nextEntry(
-        canonicalQueue = state.queue,
-        currentEntryId = state.playbackState.currentEntryId,
-        shuffleEnabled = state.playbackState.shuffleEnabled,
-        repeatMode = state.playbackState.repeatMode,
-        shuffleSeed = state.shuffleSeed,
-        isAutoAdvance = false,
-      ) ?: return
-    viewModelScope.launch { playbackRepository.setCurrentQueueEntry(next.entry.id) }
+    playbackController.skipNext()
   }
 
   fun skipPreviousInQueue() {
-    val state = uiState.value
-    val prev =
-      QueueOrderPlanner.previousEntry(
-        canonicalQueue = state.queue,
-        currentEntryId = state.playbackState.currentEntryId,
-        shuffleEnabled = state.playbackState.shuffleEnabled,
-        repeatMode = state.playbackState.repeatMode,
-        shuffleSeed = state.shuffleSeed,
-      ) ?: return
-    viewModelScope.launch { playbackRepository.setCurrentQueueEntry(prev.entry.id) }
+    playbackController.skipPrevious()
   }
 
   private data class LibraryControls(
