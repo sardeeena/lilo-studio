@@ -646,6 +646,7 @@ private fun ScanProgressCard(
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SavedFoldersCard(
   folders: List<MediaFolderEntity>,
@@ -729,7 +730,7 @@ private fun SavedFoldersCard(
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun FolderContentsSheet(
   folder: MediaFolderEntity,
