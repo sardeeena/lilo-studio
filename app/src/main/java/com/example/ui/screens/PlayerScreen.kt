@@ -41,12 +41,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.media3.common.util.UnstableApi
 import com.example.data.local.db.MediaType
 import com.example.data.local.db.RepeatMode
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.components.formatDuration
 
+@OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(
   uiState: MainUiState,
