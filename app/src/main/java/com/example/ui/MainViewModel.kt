@@ -720,7 +720,10 @@ class MainViewModel(
   }
 
   override fun onCleared() {
-    playbackController.release()
+    // PlaybackController is application-scoped by AppContainer, not ViewModel-scoped.
+    // Releasing it here permanently disables the singleton if Android recreates the
+    // Activity after backgrounding the app. The MediaSessionService owns playback
+    // lifetime; keep the controller connected across Activity/ViewModel recreation.
     super.onCleared()
   }
 
