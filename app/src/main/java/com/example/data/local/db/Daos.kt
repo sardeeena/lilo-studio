@@ -85,6 +85,7 @@ interface MediaItemDao {
           id = existing.id,
           dateAdded = existing.dateAdded,
           thumbnailPath = item.thumbnailPath ?: existing.thumbnailPath,
+          folderOrder = existing.folderOrder,
         )
       )
       existing.id
