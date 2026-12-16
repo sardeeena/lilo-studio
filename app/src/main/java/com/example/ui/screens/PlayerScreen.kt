@@ -83,9 +83,61 @@ fun PlayerScreen(
   val position = uiState.playbackPositionMs.coerceIn(0L, duration)
   val isVideo = current?.media?.mediaType == MediaType.VIDEO
 
-  Column(
-    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-  ) {
+  if (isVideo && videoFullscreen) {
+    Box(
+      modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black),
+    ) {
+      AndroidView(
+        factory = { context ->
+          PlayerView(context).apply {
+            useController = false
+            resizeMode = videoResizeMode
+            player = viewModel.mediaPlayer
+          }
+        },
+        update = { playerView ->
+          playerView.player = viewModel.mediaPlayer
+          playerView.resizeMode = videoResizeMode
+        },
+        onRelease = { playerView -> playerView.player = null },
+        modifier = Modifier.fillMaxSize(),
+      )
+      Row(
+        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        TextButton(onClick = { videoFullscreen = false }) {
+          Text("EXIT FULLSCREEN")
+        }
+        TextButton(onClick = onBack, enabled = !performanceLock) {
+          Text("MINIMIZE")
+        }
+      }
+      Row(
+        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
+          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous video", tint = androidx.compose.ui.graphics.Color.White)
+        }
+        IconButton(onClick = viewModel::togglePlayback, enabled = current != null) {
+          Icon(
+            if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+            tint = androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier.size(44.dp),
+          )
+        }
+        IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
+          Icon(Icons.Filled.SkipNext, contentDescription = "Next video", tint = androidx.compose.ui.graphics.Color.White)
+        }
+      }
+    }
+  } else {
+    Column(
+      modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+    ) {
     if (!videoFullscreen) Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -264,5 +316,6 @@ fun PlayerScreen(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
+  }
   }
 }
