@@ -36,6 +36,9 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   override val session: StateFlow<PlaybackSessionSnapshot> = _session.asStateFlow()
 
   private var mediaController: MediaController? = null
+
+  val player: Player?
+    get() = mediaController
   private var queue: List<QueueEntryWithMedia> = emptyList()
   private var currentEntryId: Long? = null
   private var currentPositionMs: Long = 0L
