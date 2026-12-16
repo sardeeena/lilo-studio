@@ -288,7 +288,7 @@ fun LiloStudioRoot(
   }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 @Composable
 private fun LiloNavHost(
   navController: NavHostController,
