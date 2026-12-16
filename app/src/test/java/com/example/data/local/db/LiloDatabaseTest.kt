@@ -116,6 +116,19 @@ class LiloDatabaseTest {
   }
 
   @Test
+  fun `folder media order is persisted independently of import date`() = runTest {
+    val dao = database.mediaItemDao()
+    val treeUri = "content://tree/live-set"
+    val first = dao.insertIgnore(sampleAudio(uri = "content://audio/folder-a").copy(sourceTreeUri = treeUri))
+    val second = dao.insertIgnore(sampleVideo(uri = "content://video/folder-b").copy(sourceTreeUri = treeUri))
+
+    dao.reorderFolderMedia(treeUri, listOf(second, first))
+
+    assertEquals(0, dao.getById(second)?.folderOrder)
+    assertEquals(1, dao.getById(first)?.folderOrder)
+  }
+
+  @Test
   fun `upsertPreservingIdentity updates metadata without breaking playlist entries`() = runTest {
     val mediaDao = database.mediaItemDao()
     val playlistDao = database.playlistDao()
