@@ -32,6 +32,8 @@ import com.example.data.repository.PlaylistMutationResult
 import com.example.data.repository.PlaylistRepository
 import com.example.di.AppContainer
 import com.example.playback.PlaybackController
+import com.example.playback.Media3PlaybackController
+import androidx.media3.common.Player
 import com.example.playback.PlaybackSessionSnapshot
 import com.example.playback.PlaybackStatus
 import com.example.playback.QueueOrderPlanner
@@ -517,8 +519,15 @@ class MainViewModel(
     playbackController.playEntry(queueEntryId)
   }
 
+  val mediaPlayer: Player?
+    get() = (playbackController as? Media3PlaybackController)?.player
+
   fun togglePlayback() {
     playbackController.togglePlayPause()
+  }
+
+  fun seekPlayback(positionMs: Long) {
+    playbackController.seekTo(positionMs)
   }
 
   fun setPlaybackSpeed(speed: Float) {
