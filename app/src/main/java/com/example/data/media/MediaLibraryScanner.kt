@@ -74,7 +74,9 @@ class MediaLibraryScanner(
     scanMutex.withLock {
       _scanProgress.value = ScanProgress(isScanning = true)
       try {
-        documentAccessor.takePersistableReadPermission(treeUri)
+        val hasDurableAccess =
+          documentAccessor.takePersistableReadPermission(treeUri) ||
+            documentAccessor.hasPersistedReadPermission(treeUri)
         val folderName = documentAccessor.queryTreeDisplayName(treeUri)
         val now = clock()
         val folderId =
@@ -83,9 +85,23 @@ class MediaLibraryScanner(
               treeUri = treeUri.toString(),
               displayName = folderName,
               addedAt = now,
-              status = MediaAvailability.AVAILABLE,
+              status =
+                if (hasDurableAccess) MediaAvailability.AVAILABLE
+                else MediaAvailability.PERMISSION_REVOKED,
             )
           )
+
+        if (!hasDurableAccess) {
+          markFolderUnavailable(folderId, treeUri.toString(), MediaAvailability.PERMISSION_REVOKED)
+          _scanProgress.value =
+            ScanProgress(
+              failedCount = 1,
+              errorMessage =
+                "Lilo Studio could not retain folder access. Re-select this folder and allow access.",
+              lastCompletedAt = clock(),
+            )
+          return@withLock _scanProgress.value
+        }
 
         scanFolderInternal(folderId = folderId, treeUri = treeUri, folderName = folderName)
 
@@ -118,7 +134,20 @@ class MediaLibraryScanner(
       try {
         for (uri in uris) {
           currentCoroutineContext().ensureActive()
-          documentAccessor.takePersistableReadPermission(uri)
+          val hasDurableAccess =
+            documentAccessor.takePersistableReadPermission(uri) ||
+              documentAccessor.hasPersistedReadPermission(uri)
+          if (!hasDurableAccess) {
+            handleUnavailableDocumentUri(uri, MediaAvailability.PERMISSION_REVOKED)
+            _scanProgress.update {
+              it.copy(
+                failedCount = it.failedCount + 1,
+                errorMessage =
+                  "Lilo Studio could not retain access to a selected file. Re-select the file to import it.",
+              )
+            }
+            continue
+          }
           val (entry, checkResult) = documentAccessor.querySingleDocument(uri)
           when (checkResult) {
             DocumentCheckResult.PermissionRevoked -> {

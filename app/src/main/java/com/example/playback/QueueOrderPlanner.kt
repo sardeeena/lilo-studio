@@ -12,6 +12,7 @@ import kotlin.random.Random
  */
 object QueueOrderPlanner {
 
+  @Suppress("UNUSED_PARAMETER")
   fun buildEffectiveOrder(
     canonicalQueue: List<QueueEntryWithMedia>,
     currentEntryId: Long?,
@@ -20,16 +21,10 @@ object QueueOrderPlanner {
   ): List<QueueEntryWithMedia> {
     if (canonicalQueue.size <= 1 || !shuffleEnabled) return canonicalQueue
 
-    val currentItem = currentEntryId?.let { id -> canonicalQueue.firstOrNull { it.entry.id == id } }
-    val pool =
-      if (currentItem != null) {
-        canonicalQueue.filterNot { it.entry.id == currentItem.entry.id }
-      } else {
-        canonicalQueue
-      }
-
-    val shuffledTail = pool.shuffled(Random(shuffleSeed))
-    return if (currentItem != null) listOf(currentItem) + shuffledTail else shuffledTail
+    // The seed defines one complete traversal permutation. Never move the current item
+    // to the front here: doing so would reshuffle the remaining tail on every advance.
+    // Callers must keep shuffleSeed stable for the lifetime of the shuffle session.
+    return canonicalQueue.shuffled(Random(shuffleSeed))
   }
 
   fun nextEntry(
