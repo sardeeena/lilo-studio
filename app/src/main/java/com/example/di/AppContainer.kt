@@ -72,7 +72,7 @@ class AppContainer(context: Context) {
     PlaybackRepository(database.playbackStateDao())
   }
 
-  @OptIn(UnstableApi::class)
+  @OptIn(markerClass = [UnstableApi::class])
   val playbackController: PlaybackController by lazy {
     // Robolectric has no real Android media-session service/binder. Keep UI tests
     // deterministic while physical devices always use the production Media3 engine.
