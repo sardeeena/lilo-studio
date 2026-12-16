@@ -53,7 +53,7 @@ jobs:
           for attempt in 1 2 3; do
             echo "Gradle verification attempt ${attempt}/3"
             set +e
-            ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug 2>&1 | tee /tmp/gradle-verify.log
+            ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest lintDebug assembleDebug 2>&1 | tee /tmp/gradle-verify.log
             status=${PIPESTATUS[0]}
             set -e
             if [ "${status}" -eq 0 ]; then
