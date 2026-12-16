@@ -249,6 +249,44 @@ class MediaLibraryScannerTest {
   }
 
   @Test
+  fun `does not index folders or files when persistable SAF access cannot be retained`() = runTest {
+    fakeAccessor.persistablePermissionAllowed = false
+
+    val treeUri = Uri.parse("content://com.test.provider/tree/temporary_only")
+    fakeAccessor.treeNames[treeUri] = "Temporary Folder"
+    fakeAccessor.rootDocIds[treeUri] = "root"
+    val folderMedia = docEntry(treeUri, "song", "Song.mp3", "audio/mpeg")
+    fakeAccessor.children[treeUri to "root"] = FolderListResult.Success(listOf(folderMedia))
+
+    val folderResult = scanner.importFolder(treeUri)
+    assertEquals(0, folderResult.importedCount)
+    assertTrue(folderResult.failedCount > 0)
+    assertTrue(folderResult.errorMessage?.contains("retain folder access") == true)
+    assertEquals(0, database.mediaItemDao().observeAllMedia().first().size)
+    assertEquals(
+      MediaAvailability.PERMISSION_REVOKED,
+      database.mediaFolderDao().getByTreeUri(treeUri.toString())?.status,
+    )
+
+    val standaloneUri = Uri.parse("content://com.test.provider/document/temporary_song")
+    fakeAccessor.singleDocs[standaloneUri] =
+      DocumentEntry(
+        standaloneUri,
+        "temporary_song",
+        "Temporary.mp3",
+        "audio/mpeg",
+        1000L,
+        1000L,
+        false,
+      ) to DocumentCheckResult.Readable
+    val fileResult = scanner.importDocuments(listOf(standaloneUri))
+    assertEquals(0, fileResult.importedCount)
+    assertEquals(1, fileResult.failedCount)
+    assertTrue(fileResult.errorMessage?.contains("retain access") == true)
+    assertNull(database.mediaItemDao().getByContentUri(standaloneUri.toString()))
+  }
+
+  @Test
   fun `cancellation stops scan mid-flight and resets scanning flag`() = runTest {
     val treeUri = Uri.parse("content://com.test.provider/tree/cancel")
     fakeAccessor.treeNames[treeUri] = "Large"
@@ -323,8 +361,10 @@ class MediaLibraryScannerTest {
     val singleDocs = mutableMapOf<Uri, Pair<DocumentEntry?, DocumentCheckResult>>()
     val accessChecks = mutableMapOf<Uri, DocumentCheckResult>()
     val persistedUris = mutableSetOf<Uri>()
+    var persistablePermissionAllowed: Boolean = true
 
     override fun takePersistableReadPermission(uri: Uri): Boolean {
+      if (!persistablePermissionAllowed) return false
       persistedUris.add(uri)
       return true
     }
