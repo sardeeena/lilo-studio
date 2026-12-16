@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Lock
@@ -228,6 +229,8 @@ fun MiniPlayerBar(
   onOpenQueue: () -> Unit,
   onPrevious: () -> Unit,
   onNext: () -> Unit,
+  isPlaying: Boolean,
+  onTogglePlayPause: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val titleText =
@@ -290,14 +293,14 @@ fun MiniPlayerBar(
           )
         }
         IconButton(
-          onClick = {},
-          enabled = false,
+          onClick = onTogglePlayPause,
+          enabled = true,
           modifier = Modifier.testTag("mini_player_play_pause"),
         ) {
           Icon(
-            imageVector = Icons.Filled.PlayArrow,
-            contentDescription = "Playback activates in Milestone 4",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = if (isPlaying) "Pause playback" else "Start playback",
+            tint = MaterialTheme.colorScheme.primary,
           )
         }
         IconButton(

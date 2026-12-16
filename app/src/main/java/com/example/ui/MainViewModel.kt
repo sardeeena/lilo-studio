@@ -2,6 +2,8 @@ package com.example.ui
 
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.annotation.OptIn as AndroidxOptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -32,14 +34,20 @@ import com.example.data.repository.PlaylistMutationResult
 import com.example.data.repository.PlaylistRepository
 import com.example.di.AppContainer
 import com.example.playback.PlaybackController
+import com.example.playback.Media3PlaybackController
+import androidx.media3.common.Player
 import com.example.playback.PlaybackSessionSnapshot
 import com.example.playback.PlaybackStatus
 import com.example.playback.QueueOrderPlanner
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -67,6 +75,9 @@ data class MainUiState(
   val playbackState: PlaybackStateEntity = PlaybackStateEntity(),
   val shuffleSeed: Long = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED,
   val isPlaying: Boolean = false,
+  val playbackPositionMs: Long = 0L,
+  val playbackDurationMs: Long = 0L,
+  val playbackErrorMessage: String? = null,
   val statusMessage: String? = null,
 ) {
   val audioCount: Int
@@ -85,6 +96,8 @@ data class MainUiState(
       } ?: playlists.firstOrNull()
 }
 
+@OptIn(FlowPreview::class)
+@AndroidxOptIn(markerClass = [UnstableApi::class])
 class MainViewModel(
   private val preferencesRepository: UserPreferencesRepository,
   private val libraryRepository: LibraryRepository,
@@ -138,23 +151,60 @@ class MainViewModel(
       playbackController.session,
       shuffleSeedState,
     ) { queue, playbackState, session, seed ->
+      val activeEntryId = session.currentEntry?.entry?.id ?: playbackState.currentEntryId
+      val activePosition =
+        if (session.currentEntry != null) session.positionMs else playbackState.currentPosition
       playbackController.bindQueue(
         queue = queue,
-        currentEntryId = playbackState.currentEntryId,
-        positionMs = playbackState.currentPosition,
+        currentEntryId = activeEntryId,
+        positionMs = activePosition,
       )
       playbackController.setRepeatMode(playbackState.repeatMode)
       playbackController.setShuffleEnabled(playbackState.shuffleEnabled, seed)
       PlaybackBundle(
         queue = queue,
-        playbackState = playbackState,
+        playbackState =
+          playbackState.copy(
+            currentEntryId = activeEntryId,
+            currentPosition = activePosition,
+            playbackSpeed = session.playbackSpeed,
+          ),
         shuffleSeed = seed,
         isPlaying = session.status == PlaybackStatus.PLAYING,
+        playbackPositionMs = session.positionMs,
+        playbackDurationMs = session.durationMs,
+        playbackErrorMessage = session.errorMessage,
       )
     }
 
   private val scanProgressFlow =
     libraryRepository.scanProgress ?: MutableStateFlow(ScanProgress())
+
+  init {
+    viewModelScope.launch {
+      preferencesRepository.userPreferences
+        .map { it.defaultPlaybackSpeed }
+        .distinctUntilChanged()
+        .collect { playbackController.setPlaybackSpeed(it) }
+    }
+
+    // Persist active queue identity and real ExoPlayer position for resume.
+    // Distinct snapshots prevent redundant Room writes.
+    viewModelScope.launch {
+      playbackController.session
+        .map { snapshot ->
+          val entryId = snapshot.currentEntry?.entry?.id
+          if (entryId == null) null else entryId to snapshot.positionMs
+        }
+        .distinctUntilChanged()
+        .sample(3_000L)
+        .collect { position ->
+          if (position != null) {
+            playbackRepository.savePlaybackPosition(position.first, position.second)
+          }
+        }
+    }
+  }
 
   val uiState: StateFlow<MainUiState> =
     combine(
@@ -198,6 +248,9 @@ class MainViewModel(
         playbackState = playback.playbackState,
         shuffleSeed = playback.shuffleSeed,
         isPlaying = playback.isPlaying,
+        playbackPositionMs = playback.playbackPositionMs,
+        playbackDurationMs = playback.playbackDurationMs,
+        playbackErrorMessage = playback.playbackErrorMessage,
         statusMessage = statusMsg,
       )
     }
@@ -390,8 +443,10 @@ class MainViewModel(
 
   fun appendMediaToQueue(mediaIds: List<Long>) {
     if (mediaIds.isEmpty()) return
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       playbackRepository.appendMedia(mediaIds)
+      if (shouldStartPlayback) playbackController.play()
       statusMessageState.value =
         "Added ${mediaIds.size} item${if (mediaIds.size == 1) "" else "s"} to queue"
     }
@@ -399,28 +454,34 @@ class MainViewModel(
 
   fun playNextMedia(mediaIds: List<Long>) {
     if (mediaIds.isEmpty()) return
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       playbackRepository.playNextMedia(mediaIds)
+      if (shouldStartPlayback) playbackController.play()
       statusMessageState.value =
         "Queued ${mediaIds.size} item${if (mediaIds.size == 1) "" else "s"} to play next"
     }
   }
 
   fun appendPlaylistToQueue(playlistId: Long) {
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       val entries = playlistRepository.getPlaylistEntriesSync(playlistId)
       if (entries.isNotEmpty()) {
         playbackRepository.appendPlaylistEntries(entries = entries, activePlaylistId = playlistId)
+        if (shouldStartPlayback) playbackController.play()
         statusMessageState.value = "Added ${entries.size} playlist entries to queue"
       }
     }
   }
 
   fun playPlaylistNext(playlistId: Long) {
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       val entries = playlistRepository.getPlaylistEntriesSync(playlistId)
       if (entries.isNotEmpty()) {
         playbackRepository.playNextPlaylistEntries(entries)
+        if (shouldStartPlayback) playbackController.play()
         statusMessageState.value = "Queued ${entries.size} playlist entries next"
       }
     }
@@ -428,8 +489,10 @@ class MainViewModel(
 
   fun appendPlaylistEntriesToQueue(entries: List<PlaylistEntryEntity>, activePlaylistId: Long? = null) {
     if (entries.isEmpty()) return
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       playbackRepository.appendPlaylistEntries(entries = entries, activePlaylistId = activePlaylistId)
+      if (shouldStartPlayback) playbackController.play()
       statusMessageState.value =
         "Added ${entries.size} entr${if (entries.size == 1) "y" else "ies"} to queue"
     }
@@ -443,14 +506,17 @@ class MainViewModel(
         entries = entries,
         startIndex = startIndex,
       )
+      playbackController.play()
       statusMessageState.value = "Loaded playlist into queue (${entries.size} entries)"
     }
   }
 
   fun playNextPlaylistEntries(entries: List<PlaylistEntryEntity>) {
     if (entries.isEmpty()) return
+    val shouldStartPlayback = uiState.value.queue.isEmpty()
     viewModelScope.launch {
       playbackRepository.playNextPlaylistEntries(entries)
+      if (shouldStartPlayback) playbackController.play()
       statusMessageState.value =
         "Queued ${entries.size} entr${if (entries.size == 1) "" else "ies"} next"
     }
@@ -486,9 +552,23 @@ class MainViewModel(
   }
 
   fun selectCurrentQueueEntry(queueEntryId: Long) {
-    viewModelScope.launch {
-      playbackRepository.setCurrentQueueEntry(queueEntryId)
-    }
+    playbackController.playEntry(queueEntryId)
+  }
+
+  val mediaPlayer: Player?
+    get() = (playbackController as? Media3PlaybackController)?.player
+
+  fun togglePlayback() {
+    playbackController.togglePlayPause()
+  }
+
+  fun seekPlayback(positionMs: Long) {
+    playbackController.seekTo(positionMs)
+  }
+
+  fun setPlaybackSpeed(speed: Float) {
+    playbackController.setPlaybackSpeed(speed)
+    viewModelScope.launch { preferencesRepository.setDefaultPlaybackSpeed(speed) }
   }
 
   fun toggleQueueShuffle() {
@@ -520,6 +600,7 @@ class MainViewModel(
   }
 
   fun setDefaultPlaybackSpeed(speed: Float) {
+    playbackController.setPlaybackSpeed(speed)
     viewModelScope.launch { preferencesRepository.setDefaultPlaybackSpeed(speed) }
   }
 
@@ -562,30 +643,16 @@ class MainViewModel(
   }
 
   fun skipNextInQueue() {
-    val state = uiState.value
-    val next =
-      QueueOrderPlanner.nextEntry(
-        canonicalQueue = state.queue,
-        currentEntryId = state.playbackState.currentEntryId,
-        shuffleEnabled = state.playbackState.shuffleEnabled,
-        repeatMode = state.playbackState.repeatMode,
-        shuffleSeed = state.shuffleSeed,
-        isAutoAdvance = false,
-      ) ?: return
-    viewModelScope.launch { playbackRepository.setCurrentQueueEntry(next.entry.id) }
+    playbackController.skipNext()
   }
 
   fun skipPreviousInQueue() {
-    val state = uiState.value
-    val prev =
-      QueueOrderPlanner.previousEntry(
-        canonicalQueue = state.queue,
-        currentEntryId = state.playbackState.currentEntryId,
-        shuffleEnabled = state.playbackState.shuffleEnabled,
-        repeatMode = state.playbackState.repeatMode,
-        shuffleSeed = state.shuffleSeed,
-      ) ?: return
-    viewModelScope.launch { playbackRepository.setCurrentQueueEntry(prev.entry.id) }
+    playbackController.skipPrevious()
+  }
+
+  override fun onCleared() {
+    playbackController.release()
+    super.onCleared()
   }
 
   private data class LibraryControls(
@@ -615,6 +682,9 @@ class MainViewModel(
     val playbackState: PlaybackStateEntity,
     val shuffleSeed: Long,
     val isPlaying: Boolean,
+    val playbackPositionMs: Long,
+    val playbackDurationMs: Long,
+    val playbackErrorMessage: String?,
   )
 
   companion object {

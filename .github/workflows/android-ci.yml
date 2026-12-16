@@ -40,14 +40,33 @@ jobs:
       - name: Create temporary CI debug keystore
         run: |
           if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -storetype JKS -keystore debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+            keytool -genkeypair -v -storetype JKS -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Verify project
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Gradle verification attempt ${attempt}/3"
+            set +e
+            ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest lintDebug assembleDebug 2>&1 | tee /tmp/gradle-verify.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "${status}" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' /tmp/gradle-verify.log; then
+              exit "${status}"
+            fi
+            if [ "${attempt}" -eq 3 ]; then
+              echo "Maven Central continued returning HTTP 429 after 3 attempts."
+              exit "${status}"
+            fi
+            delay=$((attempt * 20))
+            echo "Maven Central rate-limited dependency resolution; retrying in ${delay}s."
+            sleep "${delay}"
+          done

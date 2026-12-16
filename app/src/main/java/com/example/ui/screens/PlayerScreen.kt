@@ -1,0 +1,223 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import com.example.data.local.db.MediaType
+import com.example.data.local.db.RepeatMode
+import com.example.ui.MainUiState
+import com.example.ui.MainViewModel
+import com.example.ui.components.formatDuration
+
+@OptIn(markerClass = [UnstableApi::class])
+@Composable
+fun PlayerScreen(
+  uiState: MainUiState,
+  viewModel: MainViewModel,
+  onBack: () -> Unit,
+  onOpenQueue: () -> Unit,
+) {
+  val current = uiState.currentQueueItem
+  val title =
+    current?.media?.trackTitle?.takeIf { it.isNotBlank() }
+      ?: current?.media?.displayName
+      ?: "Nothing Playing"
+  val artist = current?.media?.artist?.takeIf { it.isNotBlank() } ?: "Lilo Studio"
+  val duration = (uiState.playbackDurationMs.takeIf { it > 0L } ?: current?.media?.duration ?: 0L).coerceAtLeast(0L)
+  val position = uiState.playbackPositionMs.coerceIn(0L, duration)
+  val isVideo = current?.media?.mediaType == MediaType.VIDEO
+
+  Column(
+    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      IconButton(onClick = onBack) {
+        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+      }
+      Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+      TextButton(onClick = onOpenQueue) {
+        Icon(Icons.Filled.QueueMusic, contentDescription = null)
+        Text("Queue")
+      }
+    }
+
+    if (isVideo) {
+      AndroidView(
+        factory = { context ->
+          PlayerView(context).apply {
+            useController = false
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            player = viewModel.mediaPlayer
+          }
+        },
+        update = { playerView -> playerView.player = viewModel.mediaPlayer },
+        onRelease = { playerView -> playerView.player = null },
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color.Black),
+      )
+    } else {
+      Box(
+        modifier =
+          Modifier.fillMaxWidth()
+            .weight(1f)
+            .padding(horizontal = 28.dp, vertical = 24.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+              Brush.linearGradient(
+                listOf(
+                  MaterialTheme.colorScheme.primaryContainer,
+                  MaterialTheme.colorScheme.surfaceContainerHighest,
+                  MaterialTheme.colorScheme.surface,
+                )
+              )
+            ),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.Filled.MusicNote,
+          contentDescription = "Audio artwork",
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(112.dp),
+        )
+      }
+    }
+
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(
+        title,
+        style = MaterialTheme.typography.headlineSmall,
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+      )
+      Spacer(Modifier.height(6.dp))
+      Text(
+        artist,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+      )
+      if (uiState.playbackErrorMessage != null) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+          uiState.playbackErrorMessage,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.error,
+          textAlign = TextAlign.Center,
+        )
+      }
+      Spacer(Modifier.height(18.dp))
+      Slider(
+        value = position.toFloat(),
+        onValueChange = { viewModel.seekPlayback(it.toLong()) },
+        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+        enabled = current != null && duration > 0L,
+      )
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatDuration(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Spacer(Modifier.height(12.dp))
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null) {
+          Icon(
+            Icons.Filled.Shuffle,
+            contentDescription = "Toggle shuffle",
+            tint = if (uiState.playbackState.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
+          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(34.dp))
+        }
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = MaterialTheme.colorScheme.primary,
+        ) {
+          IconButton(
+            onClick = viewModel::togglePlayback,
+            enabled = current != null,
+            modifier = Modifier.size(64.dp),
+          ) {
+            Icon(
+              if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+              contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+              tint = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.size(34.dp),
+            )
+          }
+        }
+        IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
+          Icon(Icons.Filled.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
+        }
+        IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null) {
+          Icon(
+            Icons.Filled.Repeat,
+            contentDescription = "Cycle repeat mode",
+            tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+      Spacer(Modifier.height(12.dp))
+      Text(
+        when (uiState.playbackState.repeatMode) {
+          RepeatMode.OFF -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat off" else "Shuffle off · Repeat off"
+          RepeatMode.ONE -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat one" else "Shuffle off · Repeat one"
+          RepeatMode.ALL -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat all" else "Shuffle off · Repeat all"
+        },
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
