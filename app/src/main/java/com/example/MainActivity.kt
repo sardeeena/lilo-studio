@@ -13,7 +13,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.LiloStudioRoot
 import com.example.ui.theme.LiloStudioTheme
 
-@OptIn(UnstableApi::class)
+@OptIn(markerClass = [UnstableApi::class])
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
