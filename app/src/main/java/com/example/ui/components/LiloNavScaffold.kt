@@ -425,7 +425,7 @@ private fun LiloNavHost(
       )
     }
     composable(MainDestination.HISTORY.route) {
-      HistoryScreen(history = uiState.history)
+      HistoryScreen(history = uiState.history, onPlayMediaNow = viewModel::playMediaNow)
     }
     composable(MainDestination.FAVORITES.route) {
       FavoritesScreen(
