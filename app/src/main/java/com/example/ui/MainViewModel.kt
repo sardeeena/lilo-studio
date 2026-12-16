@@ -114,6 +114,12 @@ class MainViewModel(
   private val sortAscendingState = MutableStateFlow(false)
   private val shuffleSeedState = MutableStateFlow(PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED)
   private val statusMessageState = MutableStateFlow<String?>(null)
+  private val _bassGainDb = MutableStateFlow(0f)
+  private val _midGainDb = MutableStateFlow(0f)
+  private val _trebleGainDb = MutableStateFlow(0f)
+  val bassGainDb: StateFlow<Float> = _bassGainDb
+  val midGainDb: StateFlow<Float> = _midGainDb
+  val trebleGainDb: StateFlow<Float> = _trebleGainDb
 
   private val libraryControlsFlow =
     combine(
@@ -607,7 +613,14 @@ class MainViewModel(
   }
 
   fun setEqualizerGain(band: String, gainDb: Float) {
-    playbackController.setEqualizerGain(band, gainDb)
+    val safeGain = gainDb.coerceIn(-10f, 10f)
+    when (band) {
+      "bass" -> _bassGainDb.value = safeGain
+      "mid" -> _midGainDb.value = safeGain
+      "treble" -> _trebleGainDb.value = safeGain
+      else -> return
+    }
+    playbackController.setEqualizerGain(band, safeGain)
   }
 
   fun seekPlayback(positionMs: Long) {
