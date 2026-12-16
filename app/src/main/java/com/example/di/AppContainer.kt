@@ -15,10 +15,12 @@ import com.example.data.preferences.liloPreferencesDataStore
 import com.example.data.repository.LibraryRepository
 import com.example.data.repository.PlaybackRepository
 import com.example.data.repository.PlaylistRepository
+import androidx.media3.common.util.UnstableApi
 import com.example.playback.PlaybackController
 import com.example.playback.Media3PlaybackController
 import com.example.playback.SessionPlaybackController
 
+@UnstableApi
 class AppContainer(context: Context) {
 
   private val appContext = context.applicationContext
