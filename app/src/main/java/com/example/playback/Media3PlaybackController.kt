@@ -360,7 +360,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     val mediaIds = ordered.map { it.entry.id.toString() }
     val targetId = currentEntryId
     val targetIndex = ordered.indexOfFirst { it.entry.id == targetId }
-    if (!force && mediaIds == appliedMediaIds && targetId == appliedCurrentEntryId) return
+    if (!shouldReplaceMediaTimeline(force, mediaIds, appliedMediaIds, targetId, appliedCurrentEntryId)) return
 
     val wasPlayWhenReady = player.playWhenReady
     if (ordered.isEmpty()) {
@@ -440,3 +440,17 @@ class Media3PlaybackController(context: Context) : PlaybackController {
       )
   }
 }
+
+
+/**
+ * Explicit user selection must replace the player timeline even when the selected
+ * queue identity is unchanged; this also refreshes the underlying audio/video source.
+ */
+internal fun shouldReplaceMediaTimeline(
+  force: Boolean,
+  requestedMediaIds: List<String>,
+  appliedMediaIds: List<String>,
+  requestedEntryId: Long?,
+  appliedEntryId: Long?,
+): Boolean =
+  force || requestedMediaIds != appliedMediaIds || requestedEntryId != appliedEntryId
