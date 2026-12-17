@@ -75,7 +75,7 @@ jobs:
             if [ "${status}" -eq 0 ]; then
               exit 0
             fi
-            if ! grep -Eqi 'MavenArtifactFetcher|java\\.io\\.IOException|HTTP 429|status code 429|Too Many Requests|Connection reset|timed out|UnknownHostException|502 Bad Gateway|503 Service Unavailable' /tmp/gradle-release.log; then
+            if ! grep -Eqi 'MavenArtifactFetcher|java\.io\.IOException|HTTP 429|status code 429|Too Many Requests|Connection reset|timed out|UnknownHostException|502 Bad Gateway|503 Service Unavailable' /tmp/gradle-release.log; then
               exit "${status}"
             fi
             if [ "${attempt}" -eq 4 ]; then
