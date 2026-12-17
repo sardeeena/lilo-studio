@@ -82,6 +82,7 @@ import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.navigation.MainDestination
 import com.example.ui.screens.FavoritesScreen
+import com.example.ui.screens.DownloaderScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
@@ -310,7 +311,7 @@ fun LiloStudioRoot(
                   uiState = uiState,
                   viewModel = viewModel,
                   onExpand = openPlayer,
-                  onDismiss = { dismissedMiniVideoEntryId = currentQueueItem?.entry?.id },
+                  onDismiss = { dismissedMiniVideoEntryId = currentQueueItem?.entry?.id; viewModel.closeVideoPlayback() },
                   modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp),
                 )
               }
@@ -471,6 +472,9 @@ private fun LiloNavHost(
         onOpenQueue = onOpenQueue,
         onClearLibrary = viewModel::clearIndexedLibrary,
       )
+    }
+    composable(MainDestination.DOWNLOADER.route) {
+      DownloaderScreen()
     }
     composable(MainDestination.PLAYLISTS.route) {
       PlaylistsScreen(

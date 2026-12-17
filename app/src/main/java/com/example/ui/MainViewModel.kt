@@ -52,6 +52,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class MainUiState(
   val preferences: UserPreferences = UserPreferences(),
@@ -113,6 +115,8 @@ class MainViewModel(
   private val librarySortState = MutableStateFlow(LibrarySortOption.DATE_ADDED)
   private val sortAscendingState = MutableStateFlow(false)
   private val shuffleSeedState = MutableStateFlow(PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED)
+  private val requestedPlaybackEntryId = MutableStateFlow<Long?>(null)
+  private val playbackSelectionMutex = Mutex()
   private val statusMessageState = MutableStateFlow<String?>(null)
   private val _bassGainDb = MutableStateFlow(0f)
   private val _midGainDb = MutableStateFlow(0f)
@@ -158,10 +162,18 @@ class MainViewModel(
       playbackRepository.playbackState,
       playbackController.session,
       shuffleSeedState,
-    ) { queue, playbackState, session, seed ->
-      val activeEntryId = session.currentEntry?.entry?.id ?: playbackState.currentEntryId
+      requestedPlaybackEntryId,
+    ) { queue, playbackState, session, seed, requestedEntryId ->
+      val activeEntryId =
+        requestedEntryId?.takeIf { requested -> queue.any { it.entry.id == requested } }
+          ?: session.currentEntry?.entry?.id?.takeIf { current -> queue.any { it.entry.id == current } }
+          ?: playbackState.currentEntryId?.takeIf { persisted -> queue.any { it.entry.id == persisted } }
       val activePosition =
-        if (session.currentEntry != null) session.positionMs else playbackState.currentPosition
+        when {
+          requestedEntryId != null && activeEntryId == requestedEntryId -> 0L
+          session.currentEntry?.entry?.id == activeEntryId -> session.positionMs
+          else -> playbackState.currentPosition
+        }
       playbackController.bindQueue(
         queue = queue,
         currentEntryId = activeEntryId,
@@ -347,8 +359,11 @@ class MainViewModel(
 
   fun clearIndexedLibrary() {
     viewModelScope.launch {
-      playbackController.pause()
-      playbackRepository.clearQueue()
+      playbackSelectionMutex.withLock {
+        playbackController.pause()
+        requestedPlaybackEntryId.value = null
+        playbackRepository.clearQueue()
+      }
       libraryRepository.clearIndexedLibrary()
       statusMessageState.value = "Library index cleared. Your original files are untouched."
     }
@@ -465,35 +480,38 @@ class MainViewModel(
 
   // --- M3 Separate Playback Queue Operations ---
 
-  /** Play a library item immediately without requiring the user to prepare a queue. */
+  /** Play a library item immediately; keep the existing queue but make this item current. */
   fun playMediaNow(mediaId: Long) {
     viewModelScope.launch {
-      val media = libraryRepository.getById(mediaId) ?: return@launch
-      if (media.availabilityStatus != MediaAvailability.AVAILABLE) {
-        statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
-        return@launch
-      }
-
-      // Resolve/insert the queue entry, then commit its identity to Room before
-      // asking the controller to play. This prevents the queue observer from
-      // rebinding the previous currentEntryId over a just-requested selection.
-      val existing = uiState.value.queue.firstOrNull { it.media.id == mediaId }
-      val entryId =
-        existing?.entry?.id ?: run {
-          val insertedId = playbackRepository.appendMedia(listOf(mediaId)).firstOrNull()
-            ?: return@launch
-          uiState.first { state -> state.queue.any { it.entry.id == insertedId } }
-          insertedId
+      playbackSelectionMutex.withLock {
+        val media = libraryRepository.getById(mediaId) ?: return@withLock
+        if (media.availabilityStatus != MediaAvailability.AVAILABLE) {
+          statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
+          return@withLock
         }
-
-      playbackRepository.setCurrentQueueEntry(entryId)
-      uiState.first { state ->
-        state.queue.any { it.entry.id == entryId } &&
-          state.playbackState.currentEntryId == entryId
+        val existing = uiState.value.queue.firstOrNull { it.media.id == mediaId }
+        val entryId =
+          existing?.entry?.id ?: run {
+            val insertedId = playbackRepository.appendMedia(listOf(mediaId)).firstOrNull()
+              ?: return@withLock
+            uiState.first { state -> state.queue.any { it.entry.id == insertedId } }
+            insertedId
+          }
+        startQueueEntryNow(entryId)
+        statusMessageState.value = "Playing selected media"
       }
-      playbackController.playEntry(entryId)
-      statusMessageState.value = "Playing selected media"
     }
+  }
+
+  private suspend fun startQueueEntryNow(entryId: Long) {
+    requestedPlaybackEntryId.value = entryId
+    playbackRepository.setCurrentQueueEntry(entryId)
+    uiState.first { state ->
+      state.queue.any { it.entry.id == entryId } &&
+        state.playbackState.currentEntryId == entryId
+    }
+    playbackController.playEntry(entryId)
+    requestedPlaybackEntryId.value = null
   }
 
   fun appendMediaToQueue(mediaIds: List<Long>) {
@@ -566,36 +584,37 @@ class MainViewModel(
     val startIndex = entries.indexOfFirst { it.id == selectedEntryId }
     if (startIndex < 0) return
     viewModelScope.launch {
-      val selectedMedia = libraryRepository.getById(entries[startIndex].mediaId)
-      if (selectedMedia?.availabilityStatus != MediaAvailability.AVAILABLE) {
-        statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
-        return@launch
+      playbackSelectionMutex.withLock {
+        val selectedMedia = libraryRepository.getById(entries[startIndex].mediaId)
+        if (selectedMedia?.availabilityStatus != MediaAvailability.AVAILABLE) {
+          statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
+          return@withLock
+        }
+        val queueEntryIds = playbackRepository.replaceWithPlaylistEntries(
+          playlistId = playlistId,
+          entries = entries,
+          startIndex = startIndex,
+        )
+        val selectedQueueEntryId = queueEntryIds.getOrNull(startIndex) ?: return@withLock
+        startQueueEntryNow(selectedQueueEntryId)
+        statusMessageState.value = "Playing playlist from selected track"
       }
-      val queueEntryIds = playbackRepository.replaceWithPlaylistEntries(
-        playlistId = playlistId,
-        entries = entries,
-        startIndex = startIndex,
-      )
-      val selectedQueueEntryId = queueEntryIds.getOrNull(startIndex) ?: return@launch
-      uiState.first { state ->
-        state.queue.any { it.entry.id == selectedQueueEntryId } &&
-          state.playbackState.currentEntryId == selectedQueueEntryId
-      }
-      playbackController.playEntry(selectedQueueEntryId)
-      statusMessageState.value = "Playing playlist from selected track"
     }
   }
 
   fun replaceQueueWithPlaylist(playlistId: Long, entries: List<PlaylistEntryEntity>, startIndex: Int = 0) {
     if (entries.isEmpty()) return
     viewModelScope.launch {
-      playbackRepository.replaceWithPlaylistEntries(
-        playlistId = playlistId,
-        entries = entries,
-        startIndex = startIndex,
-      )
-      playbackController.play()
-      statusMessageState.value = "Loaded playlist into queue (${entries.size} entries)"
+      playbackSelectionMutex.withLock {
+        val safeStartIndex = startIndex.coerceIn(0, entries.lastIndex)
+        val queueEntryIds = playbackRepository.replaceWithPlaylistEntries(
+          playlistId = playlistId,
+          entries = entries,
+          startIndex = safeStartIndex,
+        )
+        queueEntryIds.getOrNull(safeStartIndex)?.let { startQueueEntryNow(it) }
+        statusMessageState.value = "Playing playlist (${entries.size} entries)"
+      }
     }
   }
 
@@ -634,18 +653,34 @@ class MainViewModel(
 
   fun clearQueue() {
     viewModelScope.launch {
-      playbackRepository.clearQueue()
+      playbackSelectionMutex.withLock {
+        playbackController.pause()
+        requestedPlaybackEntryId.value = null
+        playbackRepository.clearQueue()
+      }
       statusMessageState.value = "Queue cleared"
     }
   }
 
   fun selectCurrentQueueEntry(queueEntryId: Long) {
     viewModelScope.launch {
-      // Persist selection first so queue observation cannot restore the old item.
-      playbackRepository.setCurrentQueueEntry(queueEntryId)
-      uiState.first { it.queue.any { entry -> entry.entry.id == queueEntryId } &&
-        it.playbackState.currentEntryId == queueEntryId }
-      playbackController.playEntry(queueEntryId)
+      playbackSelectionMutex.withLock {
+        if (uiState.value.queue.none { it.entry.id == queueEntryId }) return@withLock
+        startQueueEntryNow(queueEntryId)
+      }
+    }
+  }
+
+  fun closeVideoPlayback() {
+    viewModelScope.launch {
+      // Serialize close with taps so a just-selected track cannot be cleared by
+      // the close coroutine finishing after the selection coroutine starts.
+      playbackSelectionMutex.withLock {
+        playbackController.pause()
+        requestedPlaybackEntryId.value = null
+        playbackRepository.clearQueue()
+      }
+      statusMessageState.value = "Video closed"
     }
   }
 

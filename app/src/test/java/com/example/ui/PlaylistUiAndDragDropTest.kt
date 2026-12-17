@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -136,6 +137,23 @@ class PlaylistUiAndDragDropTest {
     val entriesBefore = runBlocking { playlistRepo.getPlaylistEntriesSync(playlistId) }
     assertEquals(listOf(m1, m2, m3), entriesBefore.map { it.mediaId })
 
+    // A normal playlist tap starts the selected item and makes the playlist itself the queue.
+    val tappedEntry = entriesBefore[1]
+    composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(3)
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").assertIsDisplayed()
+    composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").performTouchInput { click() }
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      runBlocking { db.playbackStateDao().getQueueSync().size } == entriesBefore.size
+    }
+    val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
+    val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
+    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.sourcePlaylistEntryId })
+    assertEquals(
+      playbackQueue.first { it.sourcePlaylistEntryId == tappedEntry.id }.id,
+      playbackStateAfterTap?.currentEntryId,
+    )
+
     // Scroll LazyColumn past the stats header so entry 0..2 are visible, then drag handle 0 downward
     composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(2)
     composeRule.waitForIdle()
@@ -170,7 +188,7 @@ class PlaylistUiAndDragDropTest {
     composeRule.onNodeWithTag("selection_add_to_queue_btn").performClick()
     composeRule.waitForIdle()
     composeRule.waitUntil(timeoutMillis = 5_000) {
-      runBlocking { db.playbackStateDao().getQueueSync().size } == 3
+      runBlocking { db.playbackStateDao().getQueueSync().size } == 6
     }
 
     // Navigate to Queue screen and toggle shuffle & repeat
