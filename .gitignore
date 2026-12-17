@@ -17,3 +17,7 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Never commit Android release signing material
+/my-upload-key.jks
+*.keystore
