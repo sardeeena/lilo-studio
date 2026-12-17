@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -65,14 +66,15 @@ fun LiloStudioTopHeader(
         modifier = Modifier.weight(1f),
       ) {
         Image(
-          painter = painterResource(id = R.drawable.lilo_launcher_icon),
+          painter = painterResource(id = R.drawable.lilo_background),
+          contentScale = ContentScale.Crop,
           contentDescription = stringResource(R.string.cd_app_logo),
           modifier =
             Modifier.size(40.dp)
               .clip(RoundedCornerShape(10.dp))
               .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                color = StudioMagenta.copy(alpha = 0.65f),
                 shape = RoundedCornerShape(10.dp),
               ),
         )
