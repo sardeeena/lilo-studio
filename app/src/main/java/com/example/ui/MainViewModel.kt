@@ -359,8 +359,11 @@ class MainViewModel(
 
   fun clearIndexedLibrary() {
     viewModelScope.launch {
-      playbackController.pause()
-      playbackRepository.clearQueue()
+      playbackSelectionMutex.withLock {
+        playbackController.pause()
+        requestedPlaybackEntryId.value = null
+        playbackRepository.clearQueue()
+      }
       libraryRepository.clearIndexedLibrary()
       statusMessageState.value = "Library index cleared. Your original files are untouched."
     }
@@ -650,9 +653,11 @@ class MainViewModel(
 
   fun clearQueue() {
     viewModelScope.launch {
-      playbackController.pause()
-      requestedPlaybackEntryId.value = null
-      playbackRepository.clearQueue()
+      playbackSelectionMutex.withLock {
+        playbackController.pause()
+        requestedPlaybackEntryId.value = null
+        playbackRepository.clearQueue()
+      }
       statusMessageState.value = "Queue cleared"
     }
   }
@@ -668,9 +673,13 @@ class MainViewModel(
 
   fun closeVideoPlayback() {
     viewModelScope.launch {
-      playbackController.pause()
-      requestedPlaybackEntryId.value = null
-      playbackRepository.clearQueue()
+      // Serialize close with taps so a just-selected track cannot be cleared by
+      // the close coroutine finishing after the selection coroutine starts.
+      playbackSelectionMutex.withLock {
+        playbackController.pause()
+        requestedPlaybackEntryId.value = null
+        playbackRepository.clearQueue()
+      }
       statusMessageState.value = "Video closed"
     }
   }
