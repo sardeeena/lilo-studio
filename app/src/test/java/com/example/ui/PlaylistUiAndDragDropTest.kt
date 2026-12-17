@@ -141,6 +141,10 @@ class PlaylistUiAndDragDropTest {
     // A normal playlist tap starts the selected item and makes the playlist itself the queue.
     val tappedEntry = entriesBefore[1]
     val tappedEntryTag = "playlist_entry_row_${tappedEntry.id}"
+    // Compose only materializes nearby LazyColumn rows; first bring the target into
+    // composition, then request full visibility before sending the semantic click.
+    composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(3)
+    composeRule.waitForIdle()
     composeRule.onNodeWithTag(tappedEntryTag).performScrollTo()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
