@@ -334,7 +334,7 @@ fun LiloStudioRoot(
     } else {
       Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
@@ -354,8 +354,8 @@ fun LiloStudioRoot(
             }
             NavigationBar(
               modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-              containerColor = MaterialTheme.colorScheme.surface,
-              tonalElevation = 4.dp,
+              containerColor = Color.Black.copy(alpha = 0.58f),
+              tonalElevation = 0.dp,
             ) {
               MainDestination.entries.forEach { destination ->
                 val selected =
