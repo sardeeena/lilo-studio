@@ -109,8 +109,8 @@ fun PlayerScreen(
     ) {
       AndroidView(
         factory = { context ->
-          PlayerView(context).apply {
-            useController = false
+          (android.view.LayoutInflater.from(context)
+            .inflate(com.example.R.layout.lilo_player_view_texture, null) as PlayerView).apply {
             resizeMode = videoResizeMode
             player = viewModel.mediaPlayer
           }
@@ -274,11 +274,11 @@ fun PlayerScreen(
       ) {
         AndroidView(
           factory = { context ->
-            PlayerView(context).apply {
-              useController = false
-              resizeMode = videoResizeMode
-              player = viewModel.mediaPlayer
-            }
+            (android.view.LayoutInflater.from(context)
+            .inflate(com.example.R.layout.lilo_player_view_texture, null) as PlayerView).apply {
+            resizeMode = videoResizeMode
+            player = viewModel.mediaPlayer
+          }
           },
           update = { playerView ->
             playerView.player = viewModel.mediaPlayer
