@@ -384,9 +384,9 @@ fun LiloStudioRoot(
                   alwaysShowLabel = true,
                   colors =
                     NavigationBarItemDefaults.colors(
-                      selectedIconColor = MaterialTheme.colorScheme.primary,
-                      selectedTextColor = MaterialTheme.colorScheme.primary,
-                      indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                      selectedIconColor = StudioMagenta,
+                       selectedTextColor = StudioMagenta,
+                       indicatorColor = StudioMagenta.copy(alpha = 0.18f),
                       unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                       unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
