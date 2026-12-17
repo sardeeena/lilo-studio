@@ -139,12 +139,19 @@ class PlaylistUiAndDragDropTest {
 
     // A normal playlist tap starts the selected item and makes the playlist itself the queue.
     val tappedEntry = entriesBefore[1]
-    composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(3)
+    val tappedEntryTag = "playlist_entry_row_${tappedEntry.id}"
+    composeRule.onNodeWithTag(tappedEntryTag).performScrollTo()
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").assertIsDisplayed()
-    composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").performTouchInput { click() }
-    composeRule.waitUntil(timeoutMillis = 5_000) {
-      runBlocking { db.playbackStateDao().getQueueSync().size } == entriesBefore.size
+    composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
+    // ScrollToIndex can leave a LazyColumn item only partially visible. A clipped
+    // center-point touch is then silently discarded by the parent viewport in Robolectric.
+    // Scroll the actual row fully into view and use its combinedClickable semantics.
+    composeRule.onNodeWithTag(tappedEntryTag).performClick()
+    composeRule.waitUntil(timeoutMillis = 10_000) {
+      val queue = runBlocking { db.playbackStateDao().getQueueSync() }
+      val state = runBlocking { db.playbackStateDao().getPlaybackState() }
+      queue.map { it.sourcePlaylistEntryId } == entriesBefore.map { it.id } &&
+        state?.currentEntryId == queue.firstOrNull { it.sourcePlaylistEntryId == tappedEntry.id }?.id
     }
     val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
     val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
