@@ -288,8 +288,8 @@ fun LiloStudioRoot(
                     selectedIconColor = StudioMagenta,
                     selectedTextColor = StudioMagenta,
                     indicatorColor = StudioMagenta.copy(alpha = 0.18f),
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedIconColor = Color.White.copy(alpha = 0.78f),
+                     unselectedTextColor = Color.White.copy(alpha = 0.78f),
                   ),
               )
             }
@@ -387,8 +387,8 @@ fun LiloStudioRoot(
                       selectedIconColor = StudioMagenta,
                        selectedTextColor = StudioMagenta,
                        indicatorColor = StudioMagenta.copy(alpha = 0.18f),
-                      unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                      unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                      unselectedIconColor = Color.White.copy(alpha = 0.78f),
+                     unselectedTextColor = Color.White.copy(alpha = 0.78f),
                     ),
                 )
               }
