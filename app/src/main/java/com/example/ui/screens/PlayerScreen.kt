@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Tune
@@ -202,7 +203,7 @@ fun PlayerScreen(
             ) {
               Text("VOLUME & EQUALIZER", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
               IconButton(onClick = { showVideoAudioPanel = false }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.FullscreenExit, contentDescription = "Close controls", tint = androidx.compose.ui.graphics.Color.White)
+                Icon(Icons.Filled.Close, contentDescription = "Close controls", tint = androidx.compose.ui.graphics.Color.White)
               }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
