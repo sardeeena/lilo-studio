@@ -25,6 +25,8 @@ class MainNavigationUiTest {
   fun `navigates across all six main destinations, exercises library controls, and updates settings`() {
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("screen_home").assertIsDisplayed()
+    composeRule.onNodeWithTag("app_background_image").assertIsDisplayed()
+    composeRule.onNodeWithTag("app_logo").assertIsDisplayed()
     composeRule.onNodeWithText("Lilo Studio").assertIsDisplayed()
 
     composeRule.onNodeWithTag("nav_tab_library").performClick()

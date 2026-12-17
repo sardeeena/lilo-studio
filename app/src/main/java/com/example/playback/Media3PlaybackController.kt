@@ -212,7 +212,10 @@ class Media3PlaybackController(context: Context) : PlaybackController {
         errorMessage = null,
       )
     }
-    applyQueue()
+    // Force the active MediaController to replace its timeline for an explicit
+    // selection. This avoids a stale audio item remaining active when switching
+    // directly to a video (or vice versa) after a queue observer race.
+    applyQueue(force = true)
     mediaController?.let { player ->
       val index = effectiveQueue().indexOfFirst { it.entry.id == entryId }
       if (index >= 0) {
@@ -351,13 +354,13 @@ class Media3PlaybackController(context: Context) : PlaybackController {
       shuffleSeed = shuffleSeed,
     )
 
-  private fun applyQueue() {
+  private fun applyQueue(force: Boolean = false) {
     val player = mediaController ?: return
     val ordered = effectiveQueue()
     val mediaIds = ordered.map { it.entry.id.toString() }
     val targetId = currentEntryId
     val targetIndex = ordered.indexOfFirst { it.entry.id == targetId }
-    if (mediaIds == appliedMediaIds && targetId == appliedCurrentEntryId) return
+    if (!shouldReplaceMediaTimeline(force, mediaIds, appliedMediaIds, targetId, appliedCurrentEntryId)) return
 
     val wasPlayWhenReady = player.playWhenReady
     if (ordered.isEmpty()) {
@@ -437,3 +440,17 @@ class Media3PlaybackController(context: Context) : PlaybackController {
       )
   }
 }
+
+
+/**
+ * Explicit user selection must replace the player timeline even when the selected
+ * queue identity is unchanged; this also refreshes the underlying audio/video source.
+ */
+internal fun shouldReplaceMediaTimeline(
+  force: Boolean,
+  requestedMediaIds: List<String>,
+  appliedMediaIds: List<String>,
+  requestedEntryId: Long?,
+  appliedEntryId: Long?,
+): Boolean =
+  force || requestedMediaIds != appliedMediaIds || requestedEntryId != appliedEntryId

@@ -6,10 +6,21 @@ import com.example.data.local.db.QueueEntryEntity
 import com.example.data.local.db.QueueEntryWithMedia
 import com.example.data.local.db.RepeatMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaybackControllerTest {
+
+  @Test
+  fun `explicit selection forces timeline replacement even when queue identity is unchanged`() {
+    val mediaIds = listOf("10", "20")
+    assertTrue(shouldReplaceMediaTimeline(true, mediaIds, mediaIds, 10L, 10L))
+    assertFalse(shouldReplaceMediaTimeline(false, mediaIds, mediaIds, 10L, 10L))
+    assertTrue(shouldReplaceMediaTimeline(false, mediaIds, mediaIds, 20L, 10L))
+    assertTrue(shouldReplaceMediaTimeline(false, listOf("10"), mediaIds, 10L, 10L))
+  }
 
   @Test
   fun `unified playback controller transitions seamlessly between audio and video queue items`() {

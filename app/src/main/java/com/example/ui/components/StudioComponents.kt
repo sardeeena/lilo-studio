@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.db.MediaType
 import com.example.data.local.db.QueueEntryWithMedia
+import com.example.ui.theme.StudioMagenta
 
 @Composable
 fun LiloStudioTopHeader(
@@ -65,29 +68,31 @@ fun LiloStudioTopHeader(
         modifier = Modifier.weight(1f),
       ) {
         Image(
-          painter = painterResource(id = R.drawable.lilo_launcher_icon),
+          painter = painterResource(id = R.drawable.lilo_background),
+          contentScale = ContentScale.Crop,
           contentDescription = stringResource(R.string.cd_app_logo),
           modifier =
             Modifier.size(40.dp)
               .clip(RoundedCornerShape(10.dp))
               .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                color = StudioMagenta.copy(alpha = 0.65f),
                 shape = RoundedCornerShape(10.dp),
-              ),
+              )
+              .testTag("app_logo"),
         )
         Column {
           Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Color.White.copy(alpha = 0.82f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )

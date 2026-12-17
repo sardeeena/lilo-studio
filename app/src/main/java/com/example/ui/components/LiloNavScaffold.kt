@@ -241,7 +241,7 @@ fun LiloStudioRoot(
       painter = painterResource(R.drawable.lilo_background),
       contentDescription = null,
       contentScale = ContentScale.Crop,
-      modifier = Modifier.fillMaxSize().blur(2.dp),
+      modifier = Modifier.fillMaxSize().blur(2.dp).testTag("app_background_image"),
     )
     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
     val useNavigationRail = maxWidth >= 600.dp
@@ -288,8 +288,8 @@ fun LiloStudioRoot(
                     selectedIconColor = StudioMagenta,
                     selectedTextColor = StudioMagenta,
                     indicatorColor = StudioMagenta.copy(alpha = 0.18f),
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedIconColor = Color.White.copy(alpha = 0.78f),
+                     unselectedTextColor = Color.White.copy(alpha = 0.78f),
                   ),
               )
             }
@@ -334,7 +334,7 @@ fun LiloStudioRoot(
     } else {
       Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
@@ -354,8 +354,8 @@ fun LiloStudioRoot(
             }
             NavigationBar(
               modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-              containerColor = MaterialTheme.colorScheme.surface,
-              tonalElevation = 4.dp,
+              containerColor = Color.Black.copy(alpha = 0.58f),
+              tonalElevation = 0.dp,
             ) {
               MainDestination.entries.forEach { destination ->
                 val selected =
@@ -384,11 +384,11 @@ fun LiloStudioRoot(
                   alwaysShowLabel = true,
                   colors =
                     NavigationBarItemDefaults.colors(
-                      selectedIconColor = MaterialTheme.colorScheme.primary,
-                      selectedTextColor = MaterialTheme.colorScheme.primary,
-                      indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                      unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                      unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                      selectedIconColor = StudioMagenta,
+                       selectedTextColor = StudioMagenta,
+                       indicatorColor = StudioMagenta.copy(alpha = 0.18f),
+                      unselectedIconColor = Color.White.copy(alpha = 0.78f),
+                     unselectedTextColor = Color.White.copy(alpha = 0.78f),
                     ),
                 )
               }

@@ -130,11 +130,23 @@ fun PlayerScreen(
         modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
+        Surface(
+          shape = RoundedCornerShape(24.dp),
+          color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
+          border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f)),
+        ) {
+          Row(
+            modifier = Modifier.padding(start = 8.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(Icons.Filled.Tune, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+            TextButton(onClick = { showVideoAudioPanel = !showVideoAudioPanel }) {
+              Text(if (showVideoAudioPanel) "CLOSE TUNE" else "TUNE", color = androidx.compose.ui.graphics.Color.White)
+            }
+          }
+        }
         IconButton(onClick = { videoFullscreen = false }) {
           Icon(Icons.Filled.FullscreenExit, contentDescription = "Exit fullscreen", tint = androidx.compose.ui.graphics.Color.White)
-        }
-        IconButton(onClick = { showVideoAudioPanel = !showVideoAudioPanel }, enabled = !performanceLock) {
-          Icon(Icons.Filled.Tune, contentDescription = if (showVideoAudioPanel) "Close volume and equalizer" else "Open volume and equalizer", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
       Column(
@@ -162,9 +174,12 @@ fun PlayerScreen(
         ) {
           Text(formatDuration(position), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
           Row(
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
+            IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock) {
+              Icon(Icons.Filled.Shuffle, contentDescription = "Toggle shuffle", tint = if (uiState.playbackState.shuffleEnabled) androidx.compose.ui.graphics.Color(0xFFD39E36) else androidx.compose.ui.graphics.Color.White)
+            }
             IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
               Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous video", tint = androidx.compose.ui.graphics.Color.White)
             }
@@ -179,6 +194,9 @@ fun PlayerScreen(
             IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
               Icon(Icons.Filled.SkipNext, contentDescription = "Next video", tint = androidx.compose.ui.graphics.Color.White)
             }
+            IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock) {
+              Icon(Icons.Filled.Repeat, contentDescription = "Cycle repeat mode", tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) androidx.compose.ui.graphics.Color(0xFFD39E36) else androidx.compose.ui.graphics.Color.White)
+            }
           }
           Text(formatDuration(duration), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
         }
@@ -186,7 +204,7 @@ fun PlayerScreen(
       }
       if (showVideoAudioPanel) {
         Surface(
-          modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 16.dp).width(300.dp),
+          modifier = Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 16.dp).width(300.dp),
           shape = RoundedCornerShape(18.dp),
           color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.78f),
           border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.24f)),
@@ -299,6 +317,24 @@ fun PlayerScreen(
           onRelease = { playerView -> playerView.player = null },
           modifier = Modifier.fillMaxSize(),
         )
+        Surface(
+          modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+          shape = RoundedCornerShape(24.dp),
+          color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
+          border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f)),
+        ) {
+          TextButton(
+            onClick = {
+              showVideoAudioPanel = true
+              videoFullscreen = true
+            },
+            enabled = !performanceLock,
+          ) {
+            Icon(Icons.Filled.Tune, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White)
+            Spacer(Modifier.width(6.dp))
+            Text("TUNE", color = androidx.compose.ui.graphics.Color.White)
+          }
+        }
         Column(
           modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.88f))))
