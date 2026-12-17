@@ -553,6 +553,39 @@ class MainViewModel(
     }
   }
 
+  /**
+   * Starts playback from a tapped playlist row and loads the playlist in its
+   * existing order, with the selected entry as the active starting point.
+   */
+  fun playPlaylistEntryNow(
+    playlistId: Long,
+    entries: List<PlaylistEntryEntity>,
+    selectedEntryId: Long,
+  ) {
+    if (entries.isEmpty()) return
+    val startIndex = entries.indexOfFirst { it.id == selectedEntryId }
+    if (startIndex < 0) return
+    viewModelScope.launch {
+      val selectedMedia = libraryRepository.getById(entries[startIndex].mediaId)
+      if (selectedMedia?.availabilityStatus != MediaAvailability.AVAILABLE) {
+        statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
+        return@launch
+      }
+      val queueEntryIds = playbackRepository.replaceWithPlaylistEntries(
+        playlistId = playlistId,
+        entries = entries,
+        startIndex = startIndex,
+      )
+      val selectedQueueEntryId = queueEntryIds.getOrNull(startIndex) ?: return@launch
+      uiState.first { state ->
+        state.queue.any { it.entry.id == selectedQueueEntryId } &&
+          state.playbackState.currentEntryId == selectedQueueEntryId
+      }
+      playbackController.playEntry(selectedQueueEntryId)
+      statusMessageState.value = "Playing playlist from selected track"
+    }
+  }
+
   fun replaceQueueWithPlaylist(playlistId: Long, entries: List<PlaylistEntryEntity>, startIndex: Int = 0) {
     if (entries.isEmpty()) return
     viewModelScope.launch {

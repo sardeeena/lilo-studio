@@ -118,7 +118,7 @@ fun PlaylistDetailScreen(
   onReplaceQueueWithPlaylist: (playlistId: Long, entries: List<PlaylistEntryEntity>) -> Unit,
   onAddEntriesToQueue: (entries: List<PlaylistEntryEntity>, activePlaylistId: Long?) -> Unit,
   onPlayEntriesNext: (entries: List<PlaylistEntryEntity>) -> Unit,
-  onPlayMediaNow: (Long) -> Unit,
+  onPlayPlaylistEntryNow: (playlistId: Long, entries: List<PlaylistEntryEntity>, selectedEntryId: Long) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var selectedEntryIds by remember(playlist?.id) { mutableStateOf<Set<Long>>(emptySet()) }
@@ -531,7 +531,7 @@ fun PlaylistDetailScreen(
                   selectedEntryIds =
                     if (isSelected) selectedEntryIds - entryId else selectedEntryIds + entryId
                 } else {
-                  onPlayMediaNow(itemWithMedia.media.id)
+                  onPlayPlaylistEntryNow(playlist.id, entries.map { it.entry }, entryId)
                 }
               },
               onLongPress = {

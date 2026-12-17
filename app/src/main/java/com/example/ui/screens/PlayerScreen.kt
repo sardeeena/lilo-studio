@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MusicNote
@@ -80,6 +83,7 @@ fun PlayerScreen(
   var videoFullscreen by remember { mutableStateOf(false) }
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
   var volume by remember(viewModel) { mutableStateOf(1f) }
+  var showVideoAudioPanel by remember { mutableStateOf(false) }
   BackHandler(enabled = videoFullscreen || performanceLock) {
     if (videoFullscreen) videoFullscreen = false
     else if (performanceLock) performanceLock = false
@@ -129,8 +133,8 @@ fun PlayerScreen(
         IconButton(onClick = { videoFullscreen = false }) {
           Icon(Icons.Filled.FullscreenExit, contentDescription = "Exit fullscreen", tint = androidx.compose.ui.graphics.Color.White)
         }
-        IconButton(onClick = { videoFullscreen = false }, enabled = !performanceLock) {
-          Icon(Icons.Filled.AspectRatio, contentDescription = "Return to player controls", tint = androidx.compose.ui.graphics.Color.White)
+        IconButton(onClick = { showVideoAudioPanel = !showVideoAudioPanel }, enabled = !performanceLock) {
+          Icon(Icons.Filled.Tune, contentDescription = if (showVideoAudioPanel) "Close volume and equalizer" else "Open volume and equalizer", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
       Column(
@@ -178,49 +182,57 @@ fun PlayerScreen(
           }
           Text(formatDuration(duration), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("VOL", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
-          Slider(
-            value = volume,
-            onValueChange = {
-              volume = it
-              viewModel.setPlaybackVolume(it)
-            },
-            valueRange = 0f..1f,
-            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-            enabled = current != null,
-          )
-          Text("${(volume * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
-        }
-        listOf(
-          Triple("BASS", bassGain, "bass"),
-          Triple("MID", midGain, "mid"),
-          Triple("TREBLE", trebleGain, "treble"),
-        ).forEach { (label, gain, band) ->
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+
+      }
+      if (showVideoAudioPanel) {
+        Surface(
+          modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 16.dp).width(300.dp),
+          shape = RoundedCornerShape(18.dp),
+          color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.78f),
+          border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.24f)),
+          shadowElevation = 12.dp,
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Text(
-              label,
-              modifier = Modifier.width(54.dp),
-              color = androidx.compose.ui.graphics.Color.White,
-              style = MaterialTheme.typography.labelSmall,
-            )
-            Slider(
-              value = gain,
-              onValueChange = { viewModel.setEqualizerGain(band, it) },
-              valueRange = -10f..10f,
-              modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-              enabled = current != null,
-            )
-            Text(
-              "${gain.toInt()} dB",
-              modifier = Modifier.width(48.dp),
-              color = androidx.compose.ui.graphics.Color.White,
-              style = MaterialTheme.typography.labelSmall,
-              textAlign = TextAlign.End,
-            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text("VOLUME & EQUALIZER", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
+              IconButton(onClick = { showVideoAudioPanel = false }, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = "Close controls", tint = androidx.compose.ui.graphics.Color.White)
+              }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text("VOL", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+              Slider(
+                value = volume,
+                onValueChange = {
+                  volume = it
+                  viewModel.setPlaybackVolume(it)
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                enabled = current != null,
+              )
+              Text("${(volume * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+            }
+            listOf(Triple("BASS", bassGain, "bass"), Triple("MID", midGain, "mid"), Triple("TREBLE", trebleGain, "treble")).forEach { (label, gain, band) ->
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, modifier = Modifier.width(54.dp), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+                Slider(
+                  value = gain,
+                  onValueChange = { viewModel.setEqualizerGain(band, it) },
+                  valueRange = -10f..10f,
+                  modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                  enabled = current != null,
+                )
+                Text("${gain.toInt()} dB", modifier = Modifier.width(42.dp), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
+              }
+            }
           }
         }
       }
@@ -367,6 +379,7 @@ fun PlayerScreen(
       }
     }
 
+    if (!isVideo) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -402,6 +415,8 @@ fun PlayerScreen(
       }
     }
 
+    }
+
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -430,18 +445,34 @@ fun PlayerScreen(
           textAlign = TextAlign.Center,
         )
       }
-      Spacer(Modifier.height(18.dp))
-      Slider(
-        value = position.toFloat(),
-        onValueChange = { viewModel.seekPlayback(it.toLong()) },
-        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-        enabled = current != null && duration > 0L && !performanceLock,
-      )
-      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(formatDuration(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      if (!isVideo) {
+        Spacer(Modifier.height(18.dp))
+        Slider(
+          value = position.toFloat(),
+          onValueChange = { viewModel.seekPlayback(it.toLong()) },
+          valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+          enabled = current != null && duration > 0L && !performanceLock,
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+          Text(formatDuration(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(12.dp))
       }
-      Spacer(Modifier.height(12.dp))
+      if (isVideo) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.Center,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock) {
+            Icon(Icons.Filled.Shuffle, contentDescription = "Toggle shuffle", tint = if (uiState.playbackState.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock) {
+            Icon(Icons.Filled.Repeat, contentDescription = "Cycle repeat mode", tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+      } else {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -484,6 +515,7 @@ fun PlayerScreen(
             tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
+      }
       }
       Spacer(Modifier.height(12.dp))
       Text(
