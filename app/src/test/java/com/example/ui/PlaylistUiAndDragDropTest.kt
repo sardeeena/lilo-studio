@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -139,12 +140,22 @@ class PlaylistUiAndDragDropTest {
 
     // A normal playlist tap starts the selected item and makes the playlist itself the queue.
     val tappedEntry = entriesBefore[1]
+    val tappedEntryTag = "playlist_entry_row_${tappedEntry.id}"
+    // Compose only materializes nearby LazyColumn rows; first bring the target into
+    // composition, then request full visibility before sending the semantic click.
     composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(3)
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").assertIsDisplayed()
-    composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").performTouchInput { click() }
-    composeRule.waitUntil(timeoutMillis = 5_000) {
-      runBlocking { db.playbackStateDao().getQueueSync().size } == entriesBefore.size
+    composeRule.onNodeWithTag(tappedEntryTag).performScrollTo()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
+    // Send a real pointer click only after the row is fully visible. This exercises
+    // the same combinedClickable path as a user's tap, including the nested drag handle.
+    composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click() }
+    composeRule.waitUntil(timeoutMillis = 10_000) {
+      val queue = runBlocking { db.playbackStateDao().getQueueSync() }
+      val state = runBlocking { db.playbackStateDao().getPlaybackState() }
+      queue.map { it.sourcePlaylistEntryId } == entriesBefore.map { it.id } &&
+        state?.currentEntryId == queue.firstOrNull { it.sourcePlaylistEntryId == tappedEntry.id }?.id
     }
     val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
     val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
