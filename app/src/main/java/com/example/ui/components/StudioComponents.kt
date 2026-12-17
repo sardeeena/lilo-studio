@@ -76,7 +76,8 @@ fun LiloStudioTopHeader(
                 width = 1.dp,
                 color = StudioMagenta.copy(alpha = 0.65f),
                 shape = RoundedCornerShape(10.dp),
-              ),
+              )
+              .testTag("app_logo"),
         )
         Column {
           Text(
