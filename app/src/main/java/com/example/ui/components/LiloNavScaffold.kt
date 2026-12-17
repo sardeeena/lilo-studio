@@ -241,7 +241,7 @@ fun LiloStudioRoot(
       painter = painterResource(R.drawable.lilo_background),
       contentDescription = null,
       contentScale = ContentScale.Crop,
-      modifier = Modifier.fillMaxSize().blur(2.dp),
+      modifier = Modifier.fillMaxSize().blur(2.dp).testTag("app_background_image"),
     )
     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
     val useNavigationRail = maxWidth >= 600.dp
