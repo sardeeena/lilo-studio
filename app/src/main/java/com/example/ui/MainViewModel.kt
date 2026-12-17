@@ -473,22 +473,25 @@ class MainViewModel(
         statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
         return@launch
       }
+
+      // Resolve/insert the queue entry, then commit its identity to Room before
+      // asking the controller to play. This prevents the queue observer from
+      // rebinding the previous currentEntryId over a just-requested selection.
       val existing = uiState.value.queue.firstOrNull { it.media.id == mediaId }
       val entryId =
-        if (existing != null) {
-          existing.entry.id
-        } else {
-          val insertedIds = playbackRepository.appendMedia(listOf(mediaId))
-          val insertedId = insertedIds.firstOrNull() ?: return@launch
-          // The controller can only select an entry after the Room queue is observed.
+        existing?.entry?.id ?: run {
+          val insertedId = playbackRepository.appendMedia(listOf(mediaId)).firstOrNull()
+            ?: return@launch
           uiState.first { state -> state.queue.any { it.entry.id == insertedId } }
           insertedId
         }
 
-      // Select in the live player first so its session snapshot cannot be overwritten
-      // by the previous Room currentEntryId while the state flow catches up.
-      playbackController.playEntry(entryId)
       playbackRepository.setCurrentQueueEntry(entryId)
+      uiState.first { state ->
+        state.queue.any { it.entry.id == entryId } &&
+          state.playbackState.currentEntryId == entryId
+      }
+      playbackController.playEntry(entryId)
       statusMessageState.value = "Playing selected media"
     }
   }
@@ -604,9 +607,13 @@ class MainViewModel(
   }
 
   fun selectCurrentQueueEntry(queueEntryId: Long) {
-    // Update the player snapshot immediately, then persist the same selection.
-    playbackController.playEntry(queueEntryId)
-    viewModelScope.launch { playbackRepository.setCurrentQueueEntry(queueEntryId) }
+    viewModelScope.launch {
+      // Persist selection first so queue observation cannot restore the old item.
+      playbackRepository.setCurrentQueueEntry(queueEntryId)
+      uiState.first { it.queue.any { entry -> entry.entry.id == queueEntryId } &&
+        it.playbackState.currentEntryId == queueEntryId }
+      playbackController.playEntry(queueEntryId)
+    }
   }
 
   val mediaPlayer: Player?
