@@ -103,14 +103,15 @@ class LiloPlaybackService : MediaSessionService() {
     mediaSession
 
   /**
-   * Keep active performance audio alive if Android removes the task from Recents.
-   * MediaSessionService manages foreground notification promotion while playing.
+   * Removing Lilo from Recents is an explicit close action. Playback remains
+   * available while the activity is merely backgrounded or minimized.
    */
   override fun onTaskRemoved(rootIntent: Intent?) {
-    val playbackActive = player?.let { it.isPlaying || it.playWhenReady } == true
-    if (!playbackActive) {
-      stopSelf()
+    player?.run {
+      pause()
+      clearMediaItems()
     }
+    stopSelf()
   }
 
   private fun attachEqualizer(audioSessionId: Int) {

@@ -5,11 +5,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
@@ -34,6 +36,12 @@ enum class MainDestination(
     labelRes = R.string.nav_library,
     selectedIcon = Icons.Filled.VideoLibrary,
     unselectedIcon = Icons.Outlined.VideoLibrary,
+  ),
+  DOWNLOADER(
+    route = "downloader",
+    labelRes = R.string.nav_downloader,
+    selectedIcon = Icons.Filled.Download,
+    unselectedIcon = Icons.Outlined.Download,
   ),
   PLAYLISTS(
     route = "playlists",

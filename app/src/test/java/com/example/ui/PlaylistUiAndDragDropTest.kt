@@ -158,6 +158,17 @@ class PlaylistUiAndDragDropTest {
     assertEquals(listOf(0, 1, 2), entriesAfterDrag.map { it.position })
     assertNotEquals(entriesBefore.first().id, entriesAfterDrag.first().id)
 
+    // A normal playlist tap starts the selected item and makes the playlist itself the queue.
+    val tappedEntry = entriesAfterDrag[1]
+    composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").performClick()
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      val queue = runBlocking { db.playbackStateDao().getQueueSync() }
+      val state = runBlocking { db.playbackStateDao().getPlaybackState() }
+      queue.size == entriesAfterDrag.size &&
+        queue.map { it.sourcePlaylistEntryId } == entriesAfterDrag.map { it.id } &&
+        queue.firstOrNull { it.sourcePlaylistEntryId == tappedEntry.id }?.id == state?.currentEntryId
+    }
+
     // Multi-selection: long-press entry -> toolbar appears -> select all -> add to queue
     val targetEntryId = entriesAfterDrag.first().id
     composeRule.onNodeWithTag("playlist_entry_row_$targetEntryId").performTouchInput { longClick() }
@@ -170,7 +181,7 @@ class PlaylistUiAndDragDropTest {
     composeRule.onNodeWithTag("selection_add_to_queue_btn").performClick()
     composeRule.waitForIdle()
     composeRule.waitUntil(timeoutMillis = 5_000) {
-      runBlocking { db.playbackStateDao().getQueueSync().size } == 3
+      runBlocking { db.playbackStateDao().getQueueSync().size } == 6
     }
 
     // Navigate to Queue screen and toggle shuffle & repeat

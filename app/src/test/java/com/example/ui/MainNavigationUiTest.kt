@@ -22,7 +22,7 @@ class MainNavigationUiTest {
   @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
   @Test
-  fun `navigates across all six main destinations, exercises library controls, and updates settings`() {
+  fun `navigates across all seven main destinations, exercises library controls, and updates settings`() {
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("screen_home").assertIsDisplayed()
     composeRule.onNodeWithTag("app_background_image").assertIsDisplayed()
@@ -55,6 +55,11 @@ class MainNavigationUiTest {
     composeRule.onNodeWithText("No Matching Media Found").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("library_search_clear_btn").performScrollTo().performClick()
     composeRule.waitForIdle()
+
+    composeRule.onNodeWithTag("nav_tab_downloader").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_downloader").assertIsDisplayed()
+    composeRule.onNodeWithTag("downloader_url_input").assertIsDisplayed()
 
     composeRule.onNodeWithTag("nav_tab_playlists").performClick()
     composeRule.waitForIdle()
