@@ -2,6 +2,7 @@ package com.example.playback
 
 import android.media.audiofx.Equalizer
 import android.os.Bundle
+import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -100,6 +101,17 @@ class LiloPlaybackService : MediaSessionService() {
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
     mediaSession
+
+  /**
+   * Keep active performance audio alive if Android removes the task from Recents.
+   * MediaSessionService manages foreground notification promotion while playing.
+   */
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    val playbackActive = player?.let { it.isPlaying || it.playWhenReady } == true
+    if (!playbackActive) {
+      stopSelf()
+    }
+  }
 
   private fun attachEqualizer(audioSessionId: Int) {
     releaseEqualizer()

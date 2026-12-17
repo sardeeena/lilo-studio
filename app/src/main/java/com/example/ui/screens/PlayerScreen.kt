@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,6 +79,7 @@ fun PlayerScreen(
   var performanceLock by remember { mutableStateOf(false) }
   var videoFullscreen by remember { mutableStateOf(false) }
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+  var volume by remember(viewModel) { mutableStateOf(1f) }
   BackHandler(enabled = videoFullscreen || performanceLock) {
     if (videoFullscreen) videoFullscreen = false
     else if (performanceLock) performanceLock = false
@@ -131,24 +133,95 @@ fun PlayerScreen(
           Icon(Icons.Filled.AspectRatio, contentDescription = "Return to player controls", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
-      Row(
-        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
-          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous video", tint = androidx.compose.ui.graphics.Color.White)
-        }
-        IconButton(onClick = viewModel::togglePlayback, enabled = current != null) {
-          Icon(
-            if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-            tint = androidx.compose.ui.graphics.Color.White,
-            modifier = Modifier.size(44.dp),
+      Column(
+        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+          .background(
+            Brush.verticalGradient(
+              listOf(
+                androidx.compose.ui.graphics.Color.Transparent,
+                androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.94f),
+              )
+            )
           )
+          .padding(horizontal = 18.dp, vertical = 14.dp),
+      ) {
+        Slider(
+          value = position.toFloat(),
+          onValueChange = { viewModel.seekPlayback(it.toLong()) },
+          valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+          enabled = current != null && duration > 0L && !performanceLock,
+        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(formatDuration(position), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
+              Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous video", tint = androidx.compose.ui.graphics.Color.White)
+            }
+            IconButton(onClick = viewModel::togglePlayback, enabled = current != null) {
+              Icon(
+                if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+                tint = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.size(44.dp),
+              )
+            }
+            IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
+              Icon(Icons.Filled.SkipNext, contentDescription = "Next video", tint = androidx.compose.ui.graphics.Color.White)
+            }
+          }
+          Text(formatDuration(duration), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
         }
-        IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
-          Icon(Icons.Filled.SkipNext, contentDescription = "Next video", tint = androidx.compose.ui.graphics.Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text("VOL", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+          Slider(
+            value = volume,
+            onValueChange = {
+              volume = it
+              viewModel.setPlaybackVolume(it)
+            },
+            valueRange = 0f..1f,
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            enabled = current != null,
+          )
+          Text("${(volume * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+        }
+        listOf(
+          Triple("BASS", bassGain, "bass"),
+          Triple("MID", midGain, "mid"),
+          Triple("TREBLE", trebleGain, "treble"),
+        ).forEach { (label, gain, band) ->
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              label,
+              modifier = Modifier.width(54.dp),
+              color = androidx.compose.ui.graphics.Color.White,
+              style = MaterialTheme.typography.labelSmall,
+            )
+            Slider(
+              value = gain,
+              onValueChange = { viewModel.setEqualizerGain(band, it) },
+              valueRange = -10f..10f,
+              modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+              enabled = current != null,
+            )
+            Text(
+              "${gain.toInt()} dB",
+              modifier = Modifier.width(48.dp),
+              color = androidx.compose.ui.graphics.Color.White,
+              style = MaterialTheme.typography.labelSmall,
+              textAlign = TextAlign.End,
+            )
+          }
         }
       }
     }
@@ -300,7 +373,6 @@ fun PlayerScreen(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Text("VOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      var volume by remember(viewModel) { mutableStateOf(1f) }
       Slider(
         value = volume,
         onValueChange = {

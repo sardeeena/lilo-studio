@@ -204,6 +204,14 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     desiredPlayWhenReady = true
     currentEntryId = entryId
     currentPositionMs = 0L
+    _session.update { snapshot ->
+      snapshot.copy(
+        currentEntry = queue.firstOrNull { it.entry.id == entryId },
+        positionMs = 0L,
+        durationMs = queue.firstOrNull { it.entry.id == entryId }?.media?.duration ?: 0L,
+        errorMessage = null,
+      )
+    }
     applyQueue()
     mediaController?.let { player ->
       val index = effectiveQueue().indexOfFirst { it.entry.id == entryId }
