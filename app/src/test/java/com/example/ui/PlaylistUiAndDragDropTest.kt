@@ -148,10 +148,9 @@ class PlaylistUiAndDragDropTest {
     composeRule.onNodeWithTag(tappedEntryTag).performScrollTo()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
-    // ScrollToIndex can leave a LazyColumn item only partially visible. A clipped
-    // center-point touch is then silently discarded by the parent viewport in Robolectric.
-    // Scroll the actual row fully into view and use its combinedClickable semantics.
-    composeRule.onNodeWithTag(tappedEntryTag).performClick()
+    // Send a real pointer click only after the row is fully visible. This exercises
+    // the same combinedClickable path as a user's tap, including the nested drag handle.
+    composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click() }
     composeRule.waitUntil(timeoutMillis = 10_000) {
       val queue = runBlocking { db.playbackStateDao().getQueueSync() }
       val state = runBlocking { db.playbackStateDao().getPlaybackState() }
