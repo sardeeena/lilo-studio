@@ -443,7 +443,7 @@ private fun LiloNavHost(
         onCreatePlaylist = viewModel::createPlaylist,
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
-        onPlayMediaNow = viewModel::playMediaNow,
+        onPlayPlaylistEntryNow = viewModel::playPlaylistEntryNow,
         onPlayNext = viewModel::playNextMedia,
         onAddPlaylistToQueue = viewModel::appendPlaylistToQueue,
         onLoadThumbnail = viewModel::loadThumbnail,
