@@ -63,7 +63,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build signed APK and App Bundle
-        run: ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest lintRelease assembleRelease bundleRelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            echo "Signed release build attempt ${attempt}/4"
+            set +e
+            ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest lintRelease assembleRelease bundleRelease 2>&1 | tee /tmp/gradle-release.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "${status}" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'MavenArtifactFetcher|java\.io\.IOException|HTTP 429|status code 429|Too Many Requests|Connection reset|timed out|UnknownHostException|502 Bad Gateway|503 Service Unavailable' /tmp/gradle-release.log; then
+              exit "${status}"
+            fi
+            if [ "${attempt}" -eq 4 ]; then
+              echo "Transient Maven/Robolectric artifact download failure persisted after 4 attempts."
+              exit "${status}"
+            fi
+            delay=$((attempt * 30))
+            echo "Transient Maven/Robolectric artifact download failure; retrying in ${delay}s."
+            sleep "${delay}"
+          done
 
       - name: Verify release outputs
         shell: bash

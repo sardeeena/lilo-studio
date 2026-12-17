@@ -59,15 +59,15 @@ jobs:
             if [ "${status}" -eq 0 ]; then
               exit 0
             fi
-            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' /tmp/gradle-verify.log; then
+            if ! grep -Eqi 'MavenArtifactFetcher|java\.io\.IOException|HTTP 429|status code 429|Too Many Requests|Connection reset|timed out|UnknownHostException|502 Bad Gateway|503 Service Unavailable' /tmp/gradle-verify.log; then
               exit "${status}"
             fi
-            if [ "${attempt}" -eq 3 ]; then
-              echo "Maven Central continued returning HTTP 429 after 3 attempts."
+            if [ "${attempt}" -eq 4 ]; then
+              echo "Transient Maven/Robolectric artifact download failure persisted after 4 attempts."
               exit "${status}"
             fi
-            delay=$((attempt * 20))
-            echo "Maven Central rate-limited dependency resolution; retrying in ${delay}s."
+            delay=$((attempt * 30))
+            echo "Transient Maven/Robolectric artifact download failure; retrying in ${delay}s."
             sleep "${delay}"
           done
 
