@@ -317,6 +317,24 @@ fun PlayerScreen(
           onRelease = { playerView -> playerView.player = null },
           modifier = Modifier.fillMaxSize(),
         )
+        Surface(
+          modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+          shape = RoundedCornerShape(24.dp),
+          color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f),
+          border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f)),
+        ) {
+          TextButton(
+            onClick = {
+              showVideoAudioPanel = true
+              videoFullscreen = true
+            },
+            enabled = !performanceLock,
+          ) {
+            Icon(Icons.Filled.Tune, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White)
+            Spacer(Modifier.width(6.dp))
+            Text("TUNE", color = androidx.compose.ui.graphics.Color.White)
+          }
+        }
         Column(
           modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.88f))))
