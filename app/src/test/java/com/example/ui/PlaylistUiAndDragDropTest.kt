@@ -139,6 +139,9 @@ class PlaylistUiAndDragDropTest {
 
     // A normal playlist tap starts the selected item and makes the playlist itself the queue.
     val tappedEntry = entriesBefore[1]
+    composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(2)
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").assertIsDisplayed()
     composeRule.onNodeWithTag("playlist_entry_row_${tappedEntry.id}").performTouchInput { click() }
     composeRule.waitUntil(timeoutMillis = 5_000) {
       runBlocking { db.playbackStateDao().getQueueSync().size } == entriesBefore.size
