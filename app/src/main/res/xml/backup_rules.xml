@@ -1,7 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
-<full-backup-content>
-    <!-- Keep library metadata and preferences; do not back up rebuildable cache files. -->
-    <exclude domain="cache" path="." />
-    <exclude domain="external-cache" path="." />
-    <exclude domain="no_backup" path="." />
-</full-backup-content>
+<!-- Keep Room library data and preferences. Android excludes cache and no-backup directories automatically. -->
+<full-backup-content />
