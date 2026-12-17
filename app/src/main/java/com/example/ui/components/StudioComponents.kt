@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.db.MediaType
 import com.example.data.local.db.QueueEntryWithMedia
+import com.example.ui.theme.StudioMagenta
 
 @Composable
 fun LiloStudioTopHeader(
