@@ -93,6 +93,9 @@ class PlaylistUiAndDragDropTest {
       }
 
     composeRule.waitForIdle()
+    // Do not let the first-launch welcome overlay intercept the playlist-card tap.
+    composeRule.mainClock.advanceTimeBy(3_500)
+    composeRule.waitForIdle()
     composeRule.onNodeWithTag("nav_tab_playlists").performClick()
     composeRule.waitForIdle()
 
