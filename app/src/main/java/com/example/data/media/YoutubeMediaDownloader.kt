@@ -50,15 +50,15 @@ class YoutubeMediaDownloader(private val context: Context) {
       ?.filter { it.isFile && it.absolutePath !in before && !it.name.endsWith(".part") }
       ?.maxByOrNull { it.lastModified() }
       ?: error("The download finished but no media file was found.")
-    val uri = publishToDownloads(completed)
+    val uri = publishToDownloads(completed, format)
     YoutubeDownloadResult(completed.name, uri)
   }
 
-  private fun publishToDownloads(file: File): Uri? {
+  private fun publishToDownloads(file: File, format: YoutubeDownloadFormat): Uri? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
     val mime = when (file.extension.lowercase()) {
       "m4a" -> "audio/mp4"
-      "webm" -> if (file.name.contains("audio", ignoreCase = true)) "audio/webm" else "video/webm"
+      "webm" -> if (format == YoutubeDownloadFormat.AUDIO) "audio/webm" else "video/webm"
       "mp4" -> "video/mp4"
       "mp3" -> "audio/mpeg"
       else -> "application/octet-stream"
