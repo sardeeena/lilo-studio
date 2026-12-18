@@ -130,11 +130,9 @@ fun LibraryScreen(
       }
     }
 
-  val reconnectDocumentLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-      if (uri != null) {
-        onImportDocuments(listOf(uri))
-      }
+  val importFilesLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+      if (uris.isNotEmpty()) onImportDocuments(uris)
     }
 
   var inspectedItem by remember { mutableStateOf<MediaItemEntity?>(null) }
@@ -187,7 +185,16 @@ fun LibraryScreen(
                 modifier = Modifier.size(18.dp),
               )
               Spacer(modifier = Modifier.size(6.dp))
-              Text("Browse Storage")
+              Text("Browse Folder")
+            }
+            OutlinedButton(
+              onClick = { importFilesLauncher.launch(arrayOf("audio/*", "video/*")) },
+              enabled = !uiState.scanProgress.isScanning,
+              modifier = Modifier.testTag("library_add_files_btn"),
+            ) {
+              Icon(Icons.Filled.NoteAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(modifier = Modifier.size(6.dp))
+              Text("Browse Files")
             }
             if (uiState.folders.isNotEmpty() || uiState.mediaItems.isNotEmpty()) {
               OutlinedButton(
