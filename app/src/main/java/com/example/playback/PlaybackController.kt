@@ -69,6 +69,8 @@ interface PlaybackController {
 
   fun setRepeatMode(mode: RepeatMode)
 
+  fun setAutoPlayNextEnabled(enabled: Boolean)
+
   fun setShuffleEnabled(enabled: Boolean, seed: Long? = null)
 
   fun release()
@@ -189,6 +191,8 @@ class SessionPlaybackController : PlaybackController {
   override fun setRepeatMode(mode: RepeatMode) {
     _session.update { it.copy(repeatMode = mode) }
   }
+
+  override fun setAutoPlayNextEnabled(enabled: Boolean) = Unit
 
   override fun setShuffleEnabled(enabled: Boolean, seed: Long?) {
     _session.update { prev ->

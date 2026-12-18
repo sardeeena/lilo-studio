@@ -165,15 +165,15 @@ fun SettingsScreen(
             onCheckedChange = onResumeChange,
           )
           SettingsSwitchRow(
-            title = "Auto-play next queued item",
-            subtitle = "Advance automatically through the active queue",
+            title = "Play queue automatically",
+            subtitle = "Off = Single Track (stop after this track). On = continue to the next track. With Shuffle off and Repeat off, playback is In Order.",
             checked = preferences.autoPlayNext,
             testTag = "settings_switch_autoplay",
             onCheckedChange = onAutoPlayNextChange,
           )
           SettingsSwitchRow(
             title = "Shuffle by default",
-            subtitle = "Randomize queue order without altering saved playlists",
+            subtitle = "On = Shuffle. Off = In Order (when Repeat is Off).",
             checked = preferences.shufflePreference,
             testTag = "settings_switch_shuffle",
             onCheckedChange = onShuffleChange,

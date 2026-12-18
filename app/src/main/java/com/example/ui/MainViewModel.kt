@@ -210,6 +210,12 @@ class MainViewModel(
         .distinctUntilChanged()
         .collect { playbackController.setPlaybackSpeed(it) }
     }
+    viewModelScope.launch {
+      preferencesRepository.userPreferences
+        .map { it.autoPlayNext }
+        .distinctUntilChanged()
+        .collect { playbackController.setAutoPlayNextEnabled(it) }
+    }
 
     // Persist active queue identity and real ExoPlayer position for resume.
     // Distinct snapshots prevent redundant Room writes.
@@ -847,6 +853,7 @@ class MainViewModel(
   }
 
   fun setAutoPlayNext(enabled: Boolean) {
+    playbackController.setAutoPlayNextEnabled(enabled)
     viewModelScope.launch { preferencesRepository.setAutoPlayNext(enabled) }
   }
 

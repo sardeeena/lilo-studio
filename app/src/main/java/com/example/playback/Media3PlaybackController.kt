@@ -49,6 +49,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
   private var shuffleEnabled = false
   private var shuffleSeed = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED
   private var repeatMode = RepeatMode.OFF
+  private var autoPlayNextEnabled = true
   private var playbackSpeed = 1.0f
   private var playbackVolume = 1.0f
   private val equalizerGainsDb = mutableMapOf(
@@ -68,9 +69,22 @@ class Media3PlaybackController(context: Context) : PlaybackController {
       }
 
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        val player = mediaController
+        if (player != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+          !autoPlayNextEnabled && repeatMode == RepeatMode.OFF) {
+          val previousIndex = player.currentMediaItemIndex - 1
+          if (previousIndex >= 0) {
+            player.pause()
+            player.seekTo(previousIndex, currentPositionMs.coerceAtLeast(0L))
+            currentEntryId = player.getMediaItemAt(previousIndex).mediaId.toLongOrNull()
+            desiredPlayWhenReady = false
+            publish(player)
+            return
+          }
+        }
         val id = mediaItem?.mediaId?.toLongOrNull()
         if (id != null) currentEntryId = id
-        mediaController?.let(::publish)
+        player?.let(::publish)
       }
 
     }
@@ -313,6 +327,10 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     playbackSpeed = safeSpeed
     mediaController?.setPlaybackSpeed(safeSpeed)
     _session.update { it.copy(playbackSpeed = safeSpeed) }
+  }
+
+  override fun setAutoPlayNextEnabled(enabled: Boolean) {
+    autoPlayNextEnabled = enabled
   }
 
   override fun setRepeatMode(mode: RepeatMode) {

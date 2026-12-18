@@ -25,6 +25,7 @@ class YoutubeMediaDownloader(private val context: Context) {
   suspend fun download(
     url: String,
     format: YoutubeDownloadFormat,
+    cookiesFile: File? = null,
     onProgress: (Float, String) -> Unit,
   ): YoutubeDownloadResult = withContext(Dispatchers.IO) {
     require(isSupportedYoutubeUrl(url)) { "Enter a valid YouTube video URL." }
@@ -42,12 +43,22 @@ class YoutubeMediaDownloader(private val context: Context) {
       .setOutputTemplate(File(outputDir, "%(title).120B [%(id)s]_${System.currentTimeMillis()}.%(ext)s").absolutePath)
       .addOption("-f", formatSelector)
       .addOption("--no-playlist")
+      .addOption("--remote-components", "ejs:github")
+      .addOption("--extractor-args", "youtube:player_client=default,android_vr")
+      .addOption("--retries", "5")
+      .addOption("--fragment-retries", "5")
       .addOption("--newline")
       .addOption("--no-warnings")
+      .also { request -> cookiesFile?.takeIf { it.isFile && it.length() > 0L }?.let { request.addOption("--cookies", it.absolutePath) } }
     val response = YtDlp.executeAsync(request, DownloadProgressCallback { progress, eta, line ->
       onProgress(progress.coerceIn(0f, 100f), line.ifBlank { if (eta > 0) "About $eta seconds remaining" else "Downloading…" })
     }).get(2, TimeUnit.HOURS)
-    check(response.isSuccess) { response.errorOutput.ifBlank { "YouTube download failed (exit code ${response.exitCode}). The video may be unavailable or require authentication." } }
+    check(response.isSuccess) {
+      val details = response.errorOutput.ifBlank { "yt-dlp exited with code ${response.exitCode}." }
+      if (details.contains("403", ignoreCase = true) || details.contains("Forbidden", ignoreCase = true)) {
+        "YouTube rejected the request (HTTP 403). Import a fresh YouTube cookies.txt file from a browser signed into YouTube, then retry. Some videos may still be restricted by YouTube."
+      } else "YouTube download failed: ${details.take(900)}"
+    }
     val completed = outputDir.listFiles()
       ?.filter { it.isFile && it.absolutePath !in before && !it.name.endsWith(".part") }
       ?.maxByOrNull { it.lastModified() }
