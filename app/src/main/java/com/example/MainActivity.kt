@@ -1,10 +1,18 @@
 package com.example
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.annotation.OptIn
@@ -12,6 +20,12 @@ import androidx.media3.common.util.UnstableApi
 import com.example.ui.MainViewModel
 import com.example.ui.components.LiloStudioRoot
 import com.example.ui.theme.LiloStudioTheme
+import androidx.core.content.ContextCompat
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.example.notifications.ComplimentNotificationWorker
+import java.util.concurrent.TimeUnit
 
 @OptIn(markerClass = [UnstableApi::class])
 class MainActivity : ComponentActivity() {
@@ -22,11 +36,38 @@ class MainActivity : ComponentActivity() {
     setContent {
       val mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory(container))
       val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+      val context = LocalContext.current
+      val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+      ) { granted ->
+        if (!granted) Toast.makeText(context, "Notifications are disabled. You can enable them in Android Settings.", Toast.LENGTH_LONG).show()
+      }
+
+      LaunchedEffect(uiState.preferences.complimentNotificationsEnabled) {
+        val workManager = WorkManager.getInstance(context)
+        if (uiState.preferences.complimentNotificationsEnabled) {
+          val request = PeriodicWorkRequestBuilder<ComplimentNotificationWorker>(8, TimeUnit.HOURS)
+            .setInitialDelay(1, TimeUnit.HOURS)
+            .build()
+          workManager.enqueueUniquePeriodicWork(
+            "lilo_compliment_reminders",
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request,
+          )
+        } else {
+          workManager.cancelUniqueWork("lilo_compliment_reminders")
+        }
+      }
 
       LiloStudioTheme(themeMode = uiState.preferences.themeMode) {
         LiloStudioRoot(
           uiState = uiState,
           viewModel = mainViewModel,
+          onRequestNotificationPermission = {
+            if (Build.VERSION.SDK_INT >= 33 &&
+              ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+          },
         )
       }
     }
