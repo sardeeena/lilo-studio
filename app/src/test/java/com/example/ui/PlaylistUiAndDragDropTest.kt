@@ -168,7 +168,7 @@ class PlaylistUiAndDragDropTest {
 
     // The selected entry is a video. Verify it opens the full player, then return to the
     // playlist before continuing the playlist reorder assertions.
-    composeRule.onNodeWithTag("screen_player").assertIsDisplayed()
+    composeRule.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed()
     composeRule.activity.onBackPressedDispatcher.onBackPressed()
     composeRule.waitForIdle()
     composeRule.onNodeWithContentDescription("Minimize video").performClick()
