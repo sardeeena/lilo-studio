@@ -155,7 +155,8 @@ fun DownloaderScreen() {
             message = line.take(180)
           }
         }.onSuccess { result ->
-          message = "Saved to Downloads/Lilo Studio: ${result.displayName}"
+          val location = if (result.contentUri != null) "Downloads/Lilo Studio" else "Lilo Studio app storage"
+          message = "Saved to $location: ${result.displayName}"
           url = ""
           fileName = ""
           scope.launch { refreshDownloads() }
