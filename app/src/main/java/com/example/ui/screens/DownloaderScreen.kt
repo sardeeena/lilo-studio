@@ -158,7 +158,7 @@ fun DownloaderScreen() {
       context,
       receiver,
       IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-      ContextCompat.RECEIVER_EXPORTED,
+      ContextCompat.RECEIVER_NOT_EXPORTED,
     )
     onDispose { runCatching { context.unregisterReceiver(receiver) } }
   }
