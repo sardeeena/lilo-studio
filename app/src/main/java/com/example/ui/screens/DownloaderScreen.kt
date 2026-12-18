@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.Build
+import android.provider.MediaStore
 import android.database.Cursor
 import com.example.data.media.YoutubeDownloadFormat
 import com.example.data.media.YoutubeMediaDownloader
@@ -56,6 +58,7 @@ private data class DownloadRow(
   val downloadedBytes: Long,
   val totalBytes: Long,
   val reason: Int,
+  val contentUri: Uri? = null,
 )
 
 @Composable
@@ -94,6 +97,39 @@ fun DownloaderScreen() {
             totalBytes = it.getLong(totalCol).coerceAtLeast(0L),
             reason = it.getInt(reasonCol),
           )
+        }
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val projection = arrayOf(
+          MediaStore.Downloads._ID,
+          MediaStore.Downloads.DISPLAY_NAME,
+          MediaStore.Downloads.MIME_TYPE,
+          MediaStore.Downloads.SIZE,
+        )
+        context.contentResolver.query(
+          MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+          projection,
+          "${MediaStore.Downloads.RELATIVE_PATH} = ?",
+          arrayOf(Environment.DIRECTORY_DOWNLOADS + "/Lilo Studio/"),
+          "${MediaStore.Downloads.DATE_ADDED} DESC",
+        )?.use { mediaCursor ->
+          val idIndex = mediaCursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
+          val nameIndex = mediaCursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME)
+          val sizeIndex = mediaCursor.getColumnIndexOrThrow(MediaStore.Downloads.SIZE)
+          while (mediaCursor.moveToNext()) {
+            val mediaId = mediaCursor.getLong(idIndex)
+            val mediaUri = Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, mediaId.toString())
+            val size = mediaCursor.getLong(sizeIndex).coerceAtLeast(0L)
+            result += DownloadRow(
+              id = -mediaId,
+              title = mediaCursor.getString(nameIndex) ?: "Downloaded media",
+              status = DownloadManager.STATUS_SUCCESSFUL,
+              downloadedBytes = size,
+              totalBytes = size,
+              reason = 0,
+              contentUri = mediaUri,
+            )
+          }
         }
       }
       result.sortedByDescending { it.id }
@@ -253,9 +289,13 @@ fun DownloaderScreen() {
                 }
                 if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
                   IconButton(onClick = {
-                    val uri = manager.getUriForDownloadedFile(item.id)
+                    val uri = item.contentUri ?: manager.getUriForDownloadedFile(item.id)
                     if (uri != null) {
-                      val mime = manager.getMimeTypeForDownloadedFile(item.id) ?: "*/*"
+                      val mime = if (item.contentUri != null) {
+                        context.contentResolver.getType(uri) ?: "*/*"
+                      } else {
+                        manager.getMimeTypeForDownloadedFile(item.id) ?: "*/*"
+                      }
                       runCatching {
                         context.startActivity(
                           Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
@@ -266,7 +306,11 @@ fun DownloaderScreen() {
                   }) { Icon(Icons.Filled.FolderOpen, contentDescription = "Open download") }
                 }
                 IconButton(onClick = {
-                  manager.remove(item.id)
+                  if (item.contentUri != null) {
+                    context.contentResolver.delete(item.contentUri, null, null)
+                  } else {
+                    manager.remove(item.id)
+                  }
                   message = "Download removed."
                 }) { Icon(Icons.Filled.DeleteOutline, contentDescription = "Remove download") }
               }
