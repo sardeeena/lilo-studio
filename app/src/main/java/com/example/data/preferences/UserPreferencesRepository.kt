@@ -32,6 +32,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     val BACKGROUND_AUDIO_ENABLED = booleanPreferencesKey("background_audio_enabled")
     val REMEMBER_BRIGHTNESS = booleanPreferencesKey("remember_brightness")
     val AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next")
+    val COMPLIMENT_NOTIFICATIONS_ENABLED = booleanPreferencesKey("compliment_notifications_enabled")
   }
 
   val userPreferences: Flow<UserPreferences> =
@@ -87,6 +88,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     dataStore.edit { prefs -> prefs[Keys.AUTO_PLAY_NEXT] = enabled }
   }
 
+  suspend fun setComplimentNotificationsEnabled(enabled: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.COMPLIMENT_NOTIFICATIONS_ENABLED] = enabled }
+  }
+
   private fun mapPreferences(prefs: Preferences): UserPreferences {
     val themeMode =
       prefs[Keys.THEME_MODE]?.let { raw ->
@@ -109,6 +114,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
       backgroundAudioEnabled = prefs[Keys.BACKGROUND_AUDIO_ENABLED] ?: false,
       rememberBrightness = prefs[Keys.REMEMBER_BRIGHTNESS] ?: true,
       autoPlayNext = prefs[Keys.AUTO_PLAY_NEXT] ?: true,
+      complimentNotificationsEnabled = prefs[Keys.COMPLIMENT_NOTIFICATIONS_ENABLED] ?: false,
     )
   }
 }
