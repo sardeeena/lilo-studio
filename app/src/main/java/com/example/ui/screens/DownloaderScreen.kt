@@ -151,8 +151,10 @@ fun DownloaderScreen() {
       scope.launch {
         runCatching {
           youtubeDownloader.download(url.trim(), selectedFormat) { progress, line ->
-            youtubeProgress = progress
-            message = line.take(180)
+            scope.launch(Dispatchers.Main.immediate) {
+              youtubeProgress = progress
+              message = line.take(180)
+            }
           }
         }.onSuccess { result ->
           val location = if (result.contentUri != null) "Downloads/Lilo Studio" else "Lilo Studio app storage"
@@ -190,6 +192,7 @@ fun DownloaderScreen() {
       message = "Download started. Android will notify you when it finishes."
       url = ""
       fileName = ""
+      scope.launch { refreshDownloads() }
     }.onFailure {
       message = it.message ?: "Unable to start this download."
     }
@@ -313,6 +316,7 @@ fun DownloaderScreen() {
                     manager.remove(item.id)
                   }
                   message = "Download removed."
+                  scope.launch { refreshDownloads() }
                 }) { Icon(Icons.Filled.DeleteOutline, contentDescription = "Remove download") }
               }
               if (item.status == DownloadManager.STATUS_RUNNING && item.totalBytes > 0L) {
