@@ -637,6 +637,8 @@ fun PickMediaForPlaylistSheet(
   loadThumbnail: suspend (String) -> ImageBitmap?,
   onDismiss: () -> Unit,
   onAddMediaIds: (List<Long>) -> Unit,
+  onBrowseFiles: () -> Unit,
+  onBrowseFolder: () -> Unit,
 ) {
   var query by remember { mutableStateOf("") }
   var sourceFilter by remember { mutableStateOf(PickerMediaSourceFilter.ALL) }
@@ -681,6 +683,28 @@ fun PickMediaForPlaylistSheet(
         style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface,
       )
+
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedButton(
+          onClick = onBrowseFiles,
+          modifier = Modifier.testTag("playlist_browse_files_btn"),
+        ) {
+          Icon(Icons.Filled.NoteAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("Import Files")
+        }
+        OutlinedButton(
+          onClick = onBrowseFolder,
+          modifier = Modifier.testTag("playlist_browse_folder_btn"),
+        ) {
+          Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("Import Folder")
+        }
+      }
 
       OutlinedTextField(
         value = query,
