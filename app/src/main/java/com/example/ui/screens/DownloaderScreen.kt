@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import android.app.DownloadManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
@@ -78,6 +80,15 @@ fun DownloaderScreen() {
   var youtubeProgress by remember { mutableStateOf<Float?>(null) }
   var youtubeDownloading by remember { mutableStateOf(false) }
   val youtubeDownloader = remember(context) { YoutubeMediaDownloader(context) }
+  val cookiesFile = remember(context) { java.io.File(context.filesDir, "youtube-cookies.txt") }
+  val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    if (uri != null) runCatching {
+      context.contentResolver.openInputStream(uri)?.use { input -> cookiesFile.outputStream().use { output -> input.copyTo(output) } }
+        ?: error("Could not read the selected cookies file.")
+      require(cookiesFile.length() > 0L) { "The selected cookies file is empty." }
+      message = "YouTube cookies imported into Lilo Studio's private app storage."
+    }.onFailure { message = it.message ?: "Could not import cookies." }
+  }
   val isYoutubeUrl = YoutubeMediaDownloader.isSupportedYoutubeUrl(url)
   val scope = rememberCoroutineScope()
 
@@ -171,7 +182,7 @@ fun DownloaderScreen() {
       message = "Preparing YouTube download…"
       scope.launch {
         runCatching {
-          youtubeDownloader.download(url.trim(), selectedFormat) { progress, line ->
+          youtubeDownloader.download(url.trim(), selectedFormat, cookiesFile.takeIf { it.isFile }) { progress, line ->
             scope.launch(Dispatchers.Main.immediate) {
               youtubeProgress = progress
               message = line.take(180)
@@ -259,7 +270,13 @@ fun DownloaderScreen() {
             TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.AUDIO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.AUDIO.name) "✓ Audio" else "Audio") }
             TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.VIDEO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.VIDEO.name) "✓ Video" else "Video") }
           }
-          Text("Only download videos or audio you own or are authorized to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { cookiesPicker.launch(arrayOf("text/*", "application/octet-stream")) }, enabled = !youtubeDownloading) {
+              Text(if (cookiesFile.isFile) "Replace YouTube cookies" else "Import YouTube cookies")
+            }
+            if (cookiesFile.isFile) TextButton(onClick = { cookiesFile.delete(); message = "Saved YouTube cookies removed from this device." }, enabled = !youtubeDownloading) { Text("Remove cookies") }
+          }
+          Text("Cookies are optional and stay in private app storage. Import a Netscape-format cookies.txt file exported from your own signed-in browser. Only download media you are authorized to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Button(
           onClick = ::startDownload,
