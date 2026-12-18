@@ -22,6 +22,7 @@ import com.example.MainActivity
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
 import com.example.data.repository.PlaylistMutationResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
@@ -160,7 +161,10 @@ class PlaylistUiAndDragDropTest {
     )
     mainViewModel.playPlaylistEntryNow(playlistId, entriesBefore, tappedEntry.id)
 
-    val playbackQueue = runBlocking {
+    // Do not block Robolectric's Android main looper while the ViewModel's
+    // viewModelScope coroutine performs the playlist replacement on Dispatchers.Main.
+    // Waiting on IO lets the main looper process that coroutine and Room invalidations.
+    val playbackQueue = runBlocking(Dispatchers.IO) {
       kotlinx.coroutines.withTimeout(15_000) {
         app.container.playbackRepository.queue.first { queue ->
           queue.size == entriesBefore.size &&
@@ -168,7 +172,7 @@ class PlaylistUiAndDragDropTest {
         }
       }
     }
-    val playbackStateAfterTap = runBlocking {
+    val playbackStateAfterTap = runBlocking(Dispatchers.IO) {
       kotlinx.coroutines.withTimeout(15_000) {
         app.container.playbackRepository.playbackState.first { state ->
           state.currentEntryId == playbackQueue.first {
