@@ -147,6 +147,8 @@ class PlaylistUiAndDragDropTest {
 
     val entriesBefore = runBlocking { playlistRepo.getPlaylistEntriesSync(playlistId) }
     assertEquals(listOf(m1, m2, m3), entriesBefore.map { it.mediaId })
+    // Select the middle (video) entry, matching the original playback assertion.
+    val tappedEntry = entriesBefore[1]
 
     // Verify the ViewModel's playlist-play contract directly. Robolectric's
     // combinedClickable semantics are inconsistent for LazyColumn rows with
