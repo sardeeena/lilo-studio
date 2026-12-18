@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
@@ -41,6 +42,7 @@ class PlaylistUiAndDragDropTest {
     val app = composeRule.activity.application as LiloApplication
     val db = app.container.database
     val playlistRepo = app.container.playlistRepository
+    val mainViewModel = ViewModelProvider(composeRule.activity, MainViewModel.factory(app.container))[MainViewModel::class.java]
 
     val (m1, m2, m3, playlistId) =
       runBlocking {
@@ -153,10 +155,14 @@ class PlaylistUiAndDragDropTest {
     // the same combinedClickable path as a user's tap, including the nested drag handle.
     composeRule.onNodeWithTag(tappedEntryTag).performClick()
     composeRule.waitUntil(timeoutMillis = 10_000) {
-      val queue = runBlocking { db.playbackStateDao().getQueueSync() }
-      val state = runBlocking { db.playbackStateDao().getPlaybackState() }
-      queue.map { it.sourcePlaylistEntryId } == entriesBefore.map { it.id } &&
-        state?.currentEntryId == queue.firstOrNull { it.sourcePlaylistEntryId == tappedEntry.id }?.id
+      // Read the already-published UI StateFlow snapshot without blocking the
+      // Compose main thread. runBlocking Room calls here can starve the
+      // viewModelScope coroutine which is responsible for publishing playback state.
+      val state = mainViewModel.uiState.value
+      val queue = state.queue
+      queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id } &&
+        state.playbackState.currentEntryId ==
+          queue.firstOrNull { it.entry.sourcePlaylistEntryId == tappedEntry.id }?.entry?.id
     }
     val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
     val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
