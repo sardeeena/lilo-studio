@@ -169,15 +169,23 @@ interface PlaylistDao {
   @Query(
     """
     SELECT p.*,
-           COUNT(pe.id) AS entry_count,
-           COALESCE(SUM(m.duration), 0) AS total_duration,
-           COALESCE(SUM(CASE WHEN m.media_type = 'AUDIO' THEN 1 ELSE 0 END), 0) AS audio_count,
-           COALESCE(SUM(CASE WHEN m.media_type = 'VIDEO' THEN 1 ELSE 0 END), 0) AS video_count
+           (SELECT COUNT(*) FROM playlist_entries pe WHERE pe.playlist_id = p.id) AS entry_count,
+           COALESCE((
+             SELECT SUM(m.duration)
+             FROM playlist_entries pe
+             INNER JOIN media_items m ON m.id = pe.media_id
+             WHERE pe.playlist_id = p.id
+           ), 0) AS total_duration,
+           (SELECT COUNT(*)
+            FROM playlist_entries pe
+            INNER JOIN media_items m ON m.id = pe.media_id
+            WHERE pe.playlist_id = p.id AND m.media_type = 'AUDIO') AS audio_count,
+           (SELECT COUNT(*)
+            FROM playlist_entries pe
+            INNER JOIN media_items m ON m.id = pe.media_id
+            WHERE pe.playlist_id = p.id AND m.media_type = 'VIDEO') AS video_count
     FROM playlists p
-    LEFT JOIN playlist_entries pe ON p.id = pe.playlist_id
-    LEFT JOIN media_items m ON pe.media_id = m.id
-    GROUP BY p.id
-    ORDER BY p.updated_at DESC
+    ORDER BY p.updated_at DESC, p.id DESC
     """
   )
   fun observePlaylistSummaries(): Flow<List<PlaylistSummary>>
