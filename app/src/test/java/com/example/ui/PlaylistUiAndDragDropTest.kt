@@ -160,15 +160,11 @@ class PlaylistUiAndDragDropTest {
     // Send a real pointer click only after the row is fully visible. This exercises
     // the same combinedClickable path as a user's tap, including the nested drag handle.
     composeRule.onNodeWithTag(tappedEntryTag).performClick()
+    // Wait for the ViewModel operation's completion signal. This is more
+    // reliable than comparing a combined StateFlow snapshot while the Room
+    // queue and Media3 session are publishing their independent updates.
     composeRule.waitUntil(timeoutMillis = 10_000) {
-      // Read the already-published UI StateFlow snapshot without blocking the
-      // Compose main thread. runBlocking Room calls here can starve the
-      // viewModelScope coroutine which is responsible for publishing playback state.
-      val state = mainViewModel.uiState.value
-      val queue = state.queue
-      queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id } &&
-        state.playbackState.currentEntryId ==
-          queue.firstOrNull { it.entry.sourcePlaylistEntryId == tappedEntry.id }?.entry?.id
+      mainViewModel.uiState.value.statusMessage == "Playing playlist from selected track"
     }
     val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
     val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
