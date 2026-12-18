@@ -135,6 +135,11 @@ fun LibraryScreen(
       if (uris.isNotEmpty()) onImportDocuments(uris)
     }
 
+  val reconnectDocumentLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) onImportDocuments(listOf(uri))
+    }
+
   var inspectedItem by remember { mutableStateOf<MediaItemEntity?>(null) }
   var openedFolder by remember { mutableStateOf<MediaFolderEntity?>(null) }
   var selectedMediaIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
