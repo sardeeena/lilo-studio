@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.database.Cursor
+import com.example.data.media.YoutubeDownloadFormat
+import com.example.data.media.YoutubeMediaDownloader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,6 +67,11 @@ fun DownloaderScreen() {
   var message by remember { mutableStateOf<String?>(null) }
   var downloads by remember { mutableStateOf(emptyList<DownloadRow>()) }
   var refreshing by remember { mutableStateOf(true) }
+  var youtubeFormat by rememberSaveable { mutableStateOf(YoutubeDownloadFormat.AUDIO.name) }
+  var youtubeProgress by remember { mutableStateOf<Float?>(null) }
+  var youtubeDownloading by remember { mutableStateOf(false) }
+  val youtubeDownloader = remember(context) { YoutubeMediaDownloader(context) }
+  val isYoutubeUrl = YoutubeMediaDownloader.isSupportedYoutubeUrl(url)
   val scope = rememberCoroutineScope()
 
   suspend fun refreshDownloads() {
@@ -100,6 +107,30 @@ fun DownloaderScreen() {
   }
 
   fun startDownload() {
+    if (isYoutubeUrl) {
+      val selectedFormat = runCatching { YoutubeDownloadFormat.valueOf(youtubeFormat) }.getOrDefault(YoutubeDownloadFormat.AUDIO)
+      youtubeDownloading = true
+      youtubeProgress = 0f
+      message = "Preparing YouTube download…"
+      scope.launch {
+        runCatching {
+          youtubeDownloader.download(url.trim(), selectedFormat) { progress, line ->
+            youtubeProgress = progress
+            message = line.take(180)
+          }
+        }.onSuccess { result ->
+          message = "Saved to Downloads/Lilo Studio: ${result.displayName}"
+          url = ""
+          fileName = ""
+          scope.launch { refreshDownloads() }
+        }.onFailure { error ->
+          message = error.message ?: "YouTube download failed. Try again later."
+        }
+        youtubeDownloading = false
+        youtubeProgress = null
+      }
+      return
+    }
     val parsed = runCatching { Uri.parse(url.trim()) }.getOrNull()
     if (parsed == null || parsed.scheme !in setOf("http", "https") || parsed.host.isNullOrBlank()) {
       message = "Enter a valid direct HTTP or HTTPS download link."
@@ -149,11 +180,11 @@ fun DownloaderScreen() {
           value = url,
           onValueChange = { url = it; message = null },
           modifier = Modifier.fillMaxWidth().testTag("downloader_url_input"),
-          label = { Text("Direct download URL") },
-          placeholder = { Text("https://example.com/video.mp4") },
+          label = { Text("YouTube or direct download URL") },
+          placeholder = { Text("https://youtu.be/… or https://example.com/video.mp4") },
           singleLine = true,
         )
-        OutlinedTextField(
+        if (!isYoutubeUrl) OutlinedTextField(
           value = fileName,
           onValueChange = { fileName = it },
           modifier = Modifier.fillMaxWidth().testTag("downloader_filename_input"),
@@ -161,13 +192,11 @@ fun DownloaderScreen() {
           placeholder = { Text("video.mp4") },
           singleLine = true,
         )
-        Button(
-          onClick = ::startDownload,
-          enabled = url.isNotBlank(),
+        if (isYoutubeUrl) {\n          Text("Download format", style = MaterialTheme.typography.labelLarge)\n          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.AUDIO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.AUDIO.name) "✓ Audio" else "Audio") }\n            TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.VIDEO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.VIDEO.name) "✓ Video" else "Video") }\n          }\n          Text("Only download videos or audio you own or are authorized to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n        }\n        Button(\n          onClick = ::startDownload,\n          enabled = url.isNotBlank() && !youtubeDownloading,
           modifier = Modifier.fillMaxWidth().testTag("downloader_start_btn"),
         ) {
           Icon(Icons.Filled.Download, contentDescription = null)
-          Text("Start Download", modifier = Modifier.padding(start = 8.dp))
+          Text(if (isYoutubeUrl) "Download from YouTube" else "Start Download", modifier = Modifier.padding(start = 8.dp))
         }
         message?.let {
           Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
