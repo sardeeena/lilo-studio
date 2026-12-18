@@ -173,7 +173,7 @@ fun SettingsScreen(
           )
           SettingsSwitchRow(
             title = "Shuffle by default",
-            subtitle = "On = Shuffle. Off = In Order (when Repeat is Off).
+            subtitle = "On = Shuffle. Off = In Order (when Repeat is Off).",
             checked = preferences.shufflePreference,
             testTag = "settings_switch_shuffle",
             onCheckedChange = onShuffleChange,
