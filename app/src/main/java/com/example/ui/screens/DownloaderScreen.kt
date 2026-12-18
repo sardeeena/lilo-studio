@@ -2,10 +2,16 @@ package com.example.ui.screens
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.Build
+import android.provider.MediaStore
 import android.database.Cursor
+import com.example.data.media.YoutubeDownloadFormat
+import com.example.data.media.YoutubeMediaDownloader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -54,6 +62,7 @@ private data class DownloadRow(
   val downloadedBytes: Long,
   val totalBytes: Long,
   val reason: Int,
+  val contentUri: Uri? = null,
 )
 
 @Composable
@@ -65,6 +74,11 @@ fun DownloaderScreen() {
   var message by remember { mutableStateOf<String?>(null) }
   var downloads by remember { mutableStateOf(emptyList<DownloadRow>()) }
   var refreshing by remember { mutableStateOf(true) }
+  var youtubeFormat by rememberSaveable { mutableStateOf(YoutubeDownloadFormat.AUDIO.name) }
+  var youtubeProgress by remember { mutableStateOf<Float?>(null) }
+  var youtubeDownloading by remember { mutableStateOf(false) }
+  val youtubeDownloader = remember(context) { YoutubeMediaDownloader(context) }
+  val isYoutubeUrl = YoutubeMediaDownloader.isSupportedYoutubeUrl(url)
   val scope = rememberCoroutineScope()
 
   suspend fun refreshDownloads() {
@@ -89,6 +103,39 @@ fun DownloaderScreen() {
           )
         }
       }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val projection = arrayOf(
+          MediaStore.Downloads._ID,
+          MediaStore.Downloads.DISPLAY_NAME,
+          MediaStore.Downloads.MIME_TYPE,
+          MediaStore.Downloads.SIZE,
+        )
+        context.contentResolver.query(
+          MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+          projection,
+          "${MediaStore.Downloads.RELATIVE_PATH} = ?",
+          arrayOf(Environment.DIRECTORY_DOWNLOADS + "/Lilo Studio/"),
+          "${MediaStore.Downloads.DATE_ADDED} DESC",
+        )?.use { mediaCursor ->
+          val idIndex = mediaCursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
+          val nameIndex = mediaCursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME)
+          val sizeIndex = mediaCursor.getColumnIndexOrThrow(MediaStore.Downloads.SIZE)
+          while (mediaCursor.moveToNext()) {
+            val mediaId = mediaCursor.getLong(idIndex)
+            val mediaUri = Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, mediaId.toString())
+            val size = mediaCursor.getLong(sizeIndex).coerceAtLeast(0L)
+            result += DownloadRow(
+              id = -mediaId,
+              title = mediaCursor.getString(nameIndex) ?: "Downloaded media",
+              status = DownloadManager.STATUS_SUCCESSFUL,
+              downloadedBytes = size,
+              totalBytes = size,
+              reason = 0,
+              contentUri = mediaUri,
+            )
+          }
+        }
+      }
       result.sortedByDescending { it.id }
     }
     downloads = rows
@@ -99,7 +146,51 @@ fun DownloaderScreen() {
     refreshDownloads()
   }
 
+  DisposableEffect(context, manager) {
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(receiverContext: Context?, intent: Intent?) {
+        if (intent?.action == DownloadManager.ACTION_DOWNLOAD_COMPLETE) {
+          scope.launch { refreshDownloads() }
+        }
+      }
+    }
+    ContextCompat.registerReceiver(
+      context,
+      receiver,
+      IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+      ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
+    onDispose { runCatching { context.unregisterReceiver(receiver) } }
+  }
+
   fun startDownload() {
+    if (isYoutubeUrl) {
+      val selectedFormat = runCatching { YoutubeDownloadFormat.valueOf(youtubeFormat) }.getOrDefault(YoutubeDownloadFormat.AUDIO)
+      youtubeDownloading = true
+      youtubeProgress = 0f
+      message = "Preparing YouTube download…"
+      scope.launch {
+        runCatching {
+          youtubeDownloader.download(url.trim(), selectedFormat) { progress, line ->
+            scope.launch(Dispatchers.Main.immediate) {
+              youtubeProgress = progress
+              message = line.take(180)
+            }
+          }
+        }.onSuccess { result ->
+          val location = if (result.contentUri != null) "Downloads/Lilo Studio" else "Lilo Studio app storage"
+          message = "Saved to $location: ${result.displayName}"
+          url = ""
+          fileName = ""
+          scope.launch { refreshDownloads() }
+        }.onFailure { error ->
+          message = error.message ?: "YouTube download failed. Try again later."
+        }
+        youtubeDownloading = false
+        youtubeProgress = null
+      }
+      return
+    }
     val parsed = runCatching { Uri.parse(url.trim()) }.getOrNull()
     if (parsed == null || parsed.scheme !in setOf("http", "https") || parsed.host.isNullOrBlank()) {
       message = "Enter a valid direct HTTP or HTTPS download link."
@@ -122,6 +213,7 @@ fun DownloaderScreen() {
       message = "Download started. Android will notify you when it finishes."
       url = ""
       fileName = ""
+      scope.launch { refreshDownloads() }
     }.onFailure {
       message = it.message ?: "Unable to start this download."
     }
@@ -149,11 +241,11 @@ fun DownloaderScreen() {
           value = url,
           onValueChange = { url = it; message = null },
           modifier = Modifier.fillMaxWidth().testTag("downloader_url_input"),
-          label = { Text("Direct download URL") },
-          placeholder = { Text("https://example.com/video.mp4") },
+          label = { Text("YouTube or direct download URL") },
+          placeholder = { Text("https://youtu.be/… or https://example.com/video.mp4") },
           singleLine = true,
         )
-        OutlinedTextField(
+        if (!isYoutubeUrl) OutlinedTextField(
           value = fileName,
           onValueChange = { fileName = it },
           modifier = Modifier.fillMaxWidth().testTag("downloader_filename_input"),
@@ -161,13 +253,32 @@ fun DownloaderScreen() {
           placeholder = { Text("video.mp4") },
           singleLine = true,
         )
+        if (isYoutubeUrl) {
+          Text("Download format", style = MaterialTheme.typography.labelLarge)
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.AUDIO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.AUDIO.name) "✓ Audio" else "Audio") }
+            TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.VIDEO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.VIDEO.name) "✓ Video" else "Video") }
+          }
+          Text("Only download videos or audio you own or are authorized to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Button(
           onClick = ::startDownload,
-          enabled = url.isNotBlank(),
+          enabled = url.isNotBlank() && !youtubeDownloading,
           modifier = Modifier.fillMaxWidth().testTag("downloader_start_btn"),
         ) {
           Icon(Icons.Filled.Download, contentDescription = null)
-          Text("Start Download", modifier = Modifier.padding(start = 8.dp))
+          Text(if (isYoutubeUrl) "Download from YouTube" else "Start Download", modifier = Modifier.padding(start = 8.dp))
+        }
+        if (youtubeDownloading) {
+          LinearProgressIndicator(
+            progress = { ((youtubeProgress ?: 0f) / 100f).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+          )
+          Text(
+            youtubeProgress?.let { "Downloading: " + it.toInt() + "%" } ?: "Preparing YouTube download…",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
         message?.let {
           Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -214,9 +325,13 @@ fun DownloaderScreen() {
                 }
                 if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
                   IconButton(onClick = {
-                    val uri = manager.getUriForDownloadedFile(item.id)
+                    val uri = item.contentUri ?: manager.getUriForDownloadedFile(item.id)
                     if (uri != null) {
-                      val mime = manager.getMimeTypeForDownloadedFile(item.id) ?: "*/*"
+                      val mime = if (item.contentUri != null) {
+                        context.contentResolver.getType(uri) ?: "*/*"
+                      } else {
+                        manager.getMimeTypeForDownloadedFile(item.id) ?: "*/*"
+                      }
                       runCatching {
                         context.startActivity(
                           Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
@@ -227,8 +342,13 @@ fun DownloaderScreen() {
                   }) { Icon(Icons.Filled.FolderOpen, contentDescription = "Open download") }
                 }
                 IconButton(onClick = {
-                  manager.remove(item.id)
+                  if (item.contentUri != null) {
+                    context.contentResolver.delete(item.contentUri, null, null)
+                  } else {
+                    manager.remove(item.id)
+                  }
                   message = "Download removed."
+                  scope.launch { refreshDownloads() }
                 }) { Icon(Icons.Filled.DeleteOutline, contentDescription = "Remove download") }
               }
               if (item.status == DownloadManager.STATUS_RUNNING && item.totalBytes > 0L) {

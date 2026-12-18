@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,7 @@ import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
 import com.example.data.repository.PlaylistMutationResult
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
@@ -41,6 +43,7 @@ class PlaylistUiAndDragDropTest {
     val app = composeRule.activity.application as LiloApplication
     val db = app.container.database
     val playlistRepo = app.container.playlistRepository
+    val mainViewModel = ViewModelProvider(composeRule.activity, MainViewModel.factory(app.container))[MainViewModel::class.java]
 
     val (m1, m2, m3, playlistId) =
       runBlocking {
@@ -91,6 +94,9 @@ class PlaylistUiAndDragDropTest {
       }
 
     composeRule.waitForIdle()
+    // Do not let the first-launch welcome overlay intercept the playlist-card tap.
+    composeRule.mainClock.advanceTimeBy(3_500)
+    composeRule.waitForIdle()
     composeRule.onNodeWithTag("nav_tab_playlists").performClick()
     composeRule.waitForIdle()
 
@@ -126,8 +132,11 @@ class PlaylistUiAndDragDropTest {
     composeRule.waitUntil(timeoutMillis = 5_000) {
       composeRule.onAllNodesWithTag("playlist_card_$playlistId").fetchSemanticsNodes().isNotEmpty()
     }
-    composeRule.onNodeWithTag("playlist_card_$playlistId").performClick()
+    composeRule.onNodeWithTag("playlist_card_$playlistId").performTouchInput { click(center) }
     composeRule.waitForIdle()
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithTag("screen_playlist_detail").fetchSemanticsNodes().isNotEmpty()
+    }
     composeRule.onNodeWithTag("screen_playlist_detail").assertIsDisplayed()
     composeRule.waitUntil(timeoutMillis = 5_000) {
       composeRule
@@ -149,20 +158,31 @@ class PlaylistUiAndDragDropTest {
     composeRule.onNodeWithTag(tappedEntryTag).performScrollTo()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
-    // Send a real pointer click only after the row is fully visible. This exercises
-    // the same combinedClickable path as a user's tap, including the nested drag handle.
-    composeRule.onNodeWithTag(tappedEntryTag).performClick()
-    composeRule.waitUntil(timeoutMillis = 10_000) {
-      val queue = runBlocking { db.playbackStateDao().getQueueSync() }
-      val state = runBlocking { db.playbackStateDao().getPlaybackState() }
-      queue.map { it.sourcePlaylistEntryId } == entriesBefore.map { it.id } &&
-        state?.currentEntryId == queue.firstOrNull { it.sourcePlaylistEntryId == tappedEntry.id }?.id
+    // Use a physical pointer gesture (not a semantics-only performClick) so this
+    // exercises the same combinedClickable/drag-handle hit testing as a real tap.
+    composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click(center) }
+
+    // Observe the Room-backed playback repository directly. The UI StateFlow also
+    // combines Media3 session updates, which are intentionally independent from
+    // the persisted queue transaction and are not needed to verify this contract.
+    val playbackRepository = app.container.playbackRepository
+    val playbackQueue = runBlocking {
+      kotlinx.coroutines.withTimeout(10_000) {
+        playbackRepository.queue.first { queue ->
+          queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id }
+        }
+      }
     }
-    val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
-    val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
-    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.sourcePlaylistEntryId })
+    val playbackStateAfterTap = runBlocking {
+      kotlinx.coroutines.withTimeout(10_000) {
+        playbackRepository.playbackState.first { state ->
+          state.currentEntryId == playbackQueue.first { it.entry.sourcePlaylistEntryId == tappedEntry.id }.entry.id
+        }
+      }
+    }
+    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.entry.sourcePlaylistEntryId })
     assertEquals(
-      playbackQueue.first { it.sourcePlaylistEntryId == tappedEntry.id }.id,
+      playbackQueue.first { it.entry.sourcePlaylistEntryId == tappedEntry.id }.entry.id,
       playbackStateAfterTap?.currentEntryId,
     )
 

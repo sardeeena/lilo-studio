@@ -19,6 +19,7 @@ data class UserPreferences(
   val backgroundAudioEnabled: Boolean = false,
   val rememberBrightness: Boolean = true,
   val autoPlayNext: Boolean = true,
+  val complimentNotificationsEnabled: Boolean = false,
 ) {
   companion object {
     val SUPPORTED_SPEEDS: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)

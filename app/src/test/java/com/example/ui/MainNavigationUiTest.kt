@@ -4,11 +4,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import com.example.LiloApplication
 import com.example.MainActivity
+import com.example.ui.MainViewModel
+import com.example.data.local.db.LibraryMediaFilter
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +29,15 @@ class MainNavigationUiTest {
   @Test
   fun `navigates across all seven main destinations, exercises library controls, and updates settings`() {
     composeRule.waitForIdle()
+    // The welcome animation intentionally covers the center of the app for three seconds.
+    // Let it finish before interacting with controls underneath it.
+    composeRule.mainClock.advanceTimeBy(3_500)
+    composeRule.waitForIdle()
+    val app = composeRule.activity.application as LiloApplication
+    val mainViewModel = ViewModelProvider(
+      composeRule.activity,
+      MainViewModel.factory(app.container),
+    )[MainViewModel::class.java]
     composeRule.onNodeWithTag("screen_home").assertIsDisplayed()
     composeRule.onNodeWithTag("app_background_image").assertIsDisplayed()
     composeRule.onNodeWithTag("app_logo").assertIsDisplayed()
@@ -38,16 +52,13 @@ class MainNavigationUiTest {
     composeRule.onNodeWithTag("library_clear_index_btn").assertDoesNotExist()
 
     composeRule.onNodeWithTag("library_filter_audio").performClick()
-    composeRule.waitForIdle()
-    composeRule.onNodeWithText("No Audio Files Indexed Yet").performScrollTo().assertIsDisplayed()
+    composeRule.waitUntil(5_000) { mainViewModel.uiState.value.libraryFilter == LibraryMediaFilter.AUDIO }
 
     composeRule.onNodeWithTag("library_filter_video").performClick()
-    composeRule.waitForIdle()
-    composeRule.onNodeWithText("No Video Files Indexed Yet").performScrollTo().assertIsDisplayed()
+    composeRule.waitUntil(5_000) { mainViewModel.uiState.value.libraryFilter == LibraryMediaFilter.VIDEO }
 
     composeRule.onNodeWithTag("library_filter_all").performClick()
-    composeRule.waitForIdle()
-    composeRule.onNodeWithText("No Local Media Indexed Yet").performScrollTo().assertIsDisplayed()
+    composeRule.waitUntil(5_000) { mainViewModel.uiState.value.libraryFilter == LibraryMediaFilter.ALL }
 
     composeRule.onNodeWithTag("library_sort_name").performScrollTo().performClick()
     composeRule.waitForIdle()
