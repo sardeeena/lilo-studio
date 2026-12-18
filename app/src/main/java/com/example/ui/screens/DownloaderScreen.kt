@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
@@ -36,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -140,6 +144,23 @@ fun DownloaderScreen() {
 
   LaunchedEffect(manager) {
     refreshDownloads()
+  }
+
+  DisposableEffect(context, manager) {
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(receiverContext: Context?, intent: Intent?) {
+        if (intent?.action == DownloadManager.ACTION_DOWNLOAD_COMPLETE) {
+          scope.launch { refreshDownloads() }
+        }
+      }
+    }
+    ContextCompat.registerReceiver(
+      context,
+      receiver,
+      IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+      ContextCompat.RECEIVER_EXPORTED,
+    )
+    onDispose { runCatching { context.unregisterReceiver(receiver) } }
   }
 
   fun startDownload() {
@@ -247,6 +268,17 @@ fun DownloaderScreen() {
         ) {
           Icon(Icons.Filled.Download, contentDescription = null)
           Text(if (isYoutubeUrl) "Download from YouTube" else "Start Download", modifier = Modifier.padding(start = 8.dp))
+        }
+        if (youtubeDownloading) {
+          LinearProgressIndicator(
+            progress = { ((youtubeProgress ?: 0f) / 100f).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+          )
+          Text(
+            youtubeProgress?.let { "Downloading: " + it.toInt() + "%" } ?: "Preparing YouTube download…",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
         message?.let {
           Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
