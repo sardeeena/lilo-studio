@@ -219,6 +219,21 @@ fun LiloStudioRoot(
     }
   }
 
+  // Video selections open the full player immediately; audio keeps the normal mini-player flow.
+  val playMediaNow: (Long) -> Unit = { mediaId ->
+    val isVideo = uiState.mediaItems.firstOrNull { it.id == mediaId }?.mediaType == MediaType.VIDEO
+    viewModel.playMediaNow(mediaId)
+    if (isVideo) openPlayer()
+  }
+
+  val playPlaylistEntryNow: (Long, List<com.example.data.local.db.PlaylistEntryEntity>, Long) -> Unit =
+    { playlistId, entries, selectedEntryId ->
+      val mediaId = entries.firstOrNull { it.id == selectedEntryId }?.mediaId
+      val isVideo = uiState.mediaItems.firstOrNull { it.id == mediaId }?.mediaType == MediaType.VIDEO
+      viewModel.playPlaylistEntryNow(playlistId, entries, selectedEntryId)
+      if (isVideo) openPlayer()
+    }
+
   val currentQueueItem = uiState.currentQueueItem
   val showMiniVideo = currentQueueItem?.media?.mediaType == MediaType.VIDEO && currentQueueItem?.entry?.id != dismissedMiniVideoEntryId && currentNavDestination?.route != ROUTE_PLAYER
   val currentQueueIndex =
@@ -444,7 +459,7 @@ private fun LiloNavHost(
         onCreatePlaylist = viewModel::createPlaylist,
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
-        onPlayMediaNow = viewModel::playMediaNow,
+        onPlayMediaNow = playMediaNow,
         onPlayNext = viewModel::playNextMedia,
         onAddPlaylistToQueue = viewModel::appendPlaylistToQueue,
         onLoadThumbnail = viewModel::loadThumbnail,
@@ -454,6 +469,7 @@ private fun LiloNavHost(
       LibraryScreen(
         uiState = uiState,
         onFilterSelected = viewModel::setLibraryFilter,
+        onFolderFilterSelected = viewModel::setLibraryFolderFilter,
         onSearchQueryChange = viewModel::setLibrarySearchQuery,
         onSortSelected = viewModel::setLibrarySort,
         onImportFolder = viewModel::importFolder,
@@ -528,7 +544,7 @@ private fun LiloNavHost(
         },
         onAddEntriesToQueue = viewModel::appendPlaylistEntriesToQueue,
         onPlayEntriesNext = viewModel::playNextPlaylistEntries,
-        onPlayPlaylistEntryNow = viewModel::playPlaylistEntryNow,
+        onPlayPlaylistEntryNow = playPlaylistEntryNow,
       )
     }
     composable(ROUTE_PLAYER) {
@@ -560,7 +576,7 @@ private fun LiloNavHost(
       )
     }
     composable(MainDestination.HISTORY.route) {
-      HistoryScreen(history = uiState.history, onPlayMediaNow = viewModel::playMediaNow)
+      HistoryScreen(history = uiState.history, onPlayMediaNow = playMediaNow)
     }
     composable(MainDestination.FAVORITES.route) {
       FavoritesScreen(
