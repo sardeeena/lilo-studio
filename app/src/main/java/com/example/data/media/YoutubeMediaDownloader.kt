@@ -36,8 +36,9 @@ class YoutubeMediaDownloader(private val context: Context) {
       YoutubeDownloadFormat.AUDIO -> "bestaudio[ext=m4a]/bestaudio"
       YoutubeDownloadFormat.VIDEO -> "best[ext=mp4]/best"
     }
+    YtDlp.init(context.applicationContext)
     val request = YtDlpRequest(url)
-      .setOutputTemplate(File(outputDir, "%(title).120B [%(id)s].%(ext)s").absolutePath)
+      .setOutputTemplate(File(outputDir, "%(title).120B [%(id)s]_${System.currentTimeMillis()}.%(ext)s").absolutePath)
       .addOption("-f", formatSelector)
       .addOption("--no-playlist")
       .addOption("--newline")
