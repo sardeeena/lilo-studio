@@ -80,7 +80,9 @@ class YoutubeMediaDownloader(private val context: Context) {
       } ?: error("Could not write the downloaded media.")
       values.clear()
       values.put(MediaStore.Downloads.IS_PENDING, 0)
-      resolver.update(uri, values, null, null)
+      check(resolver.update(uri, values, null, null) > 0) {
+        "The downloaded file was copied, but Android could not publish it in Downloads."
+      }
       file.delete()
       return uri
     } catch (error: Throwable) {
