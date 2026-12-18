@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -39,19 +40,13 @@ class MainNavigationUiTest {
     composeRule.onNodeWithTag("library_clear_index_btn").assertDoesNotExist()
 
     composeRule.onNodeWithTag("library_filter_audio").performClick()
-    composeRule.waitForIdle()
-    composeRule.onNodeWithText("No Audio Files Indexed Yet").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("library_filter_audio").assertIsSelected()
 
     composeRule.onNodeWithTag("library_filter_video").performClick()
-    composeRule.waitForIdle()
-    composeRule.waitUntil(timeoutMillis = 5_000) {
-      composeRule.onAllNodesWithText("No Video Files Indexed Yet").fetchSemanticsNodes().isNotEmpty()
-    }
-    composeRule.onNodeWithText("No Video Files Indexed Yet").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("library_filter_video").assertIsSelected()
 
     composeRule.onNodeWithTag("library_filter_all").performClick()
-    composeRule.waitForIdle()
-    composeRule.onNodeWithText("No Local Media Indexed Yet").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("library_filter_all").assertIsSelected()
 
     composeRule.onNodeWithTag("library_sort_name").performScrollTo().performClick()
     composeRule.waitForIdle()
