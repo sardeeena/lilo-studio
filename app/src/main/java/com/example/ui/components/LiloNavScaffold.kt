@@ -482,7 +482,7 @@ private fun LiloNavHost(
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onCreatePlaylistAndAdd = viewModel::createPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
-        onPlayMediaNow = viewModel::playMediaNow,
+        onPlayMediaNow = playMediaNow,
         onReorderFolderMedia = viewModel::reorderFolderMedia,
         onPlayNext = viewModel::playNextMedia,
         onOpenQueue = onOpenQueue,
@@ -588,7 +588,7 @@ private fun LiloNavHost(
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onCreatePlaylistAndAdd = viewModel::createPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
-        onPlayMediaNow = viewModel::playMediaNow,
+        onPlayMediaNow = playMediaNow,
         onPlayNext = viewModel::playNextMedia,
       )
     }
