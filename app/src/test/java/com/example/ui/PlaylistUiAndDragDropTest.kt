@@ -128,7 +128,7 @@ class PlaylistUiAndDragDropTest {
     composeRule.waitUntil(timeoutMillis = 5_000) {
       composeRule.onAllNodesWithTag("playlist_card_$playlistId").fetchSemanticsNodes().isNotEmpty()
     }
-    composeRule.onNodeWithTag("playlist_card_$playlistId").performClick()
+    composeRule.onNodeWithTag("playlist_card_$playlistId").performTouchInput { click(center) }
     composeRule.waitForIdle()
     composeRule.waitUntil(timeoutMillis = 5_000) {
       composeRule.onAllNodesWithTag("screen_playlist_detail").fetchSemanticsNodes().isNotEmpty()
