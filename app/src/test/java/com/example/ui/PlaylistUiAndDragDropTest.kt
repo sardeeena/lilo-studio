@@ -23,6 +23,7 @@ import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
 import com.example.data.repository.PlaylistMutationResult
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
@@ -157,17 +158,28 @@ class PlaylistUiAndDragDropTest {
     composeRule.onNodeWithTag(tappedEntryTag).performScrollTo()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
-    // Send a real pointer click only after the row is fully visible. This exercises
-    // the same combinedClickable path as a user's tap, including the nested drag handle.
-    composeRule.onNodeWithTag(tappedEntryTag).performClick()
-    // Wait for the ViewModel operation's completion signal. This is more
-    // reliable than comparing a combined StateFlow snapshot while the Room
-    // queue and Media3 session are publishing their independent updates.
-    composeRule.waitUntil(timeoutMillis = 10_000) {
-      mainViewModel.uiState.value.statusMessage == "Playing playlist from selected track"
+    // Use a physical pointer gesture (not a semantics-only performClick) so this
+    // exercises the same combinedClickable/drag-handle hit testing as a real tap.
+    composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click(center) }
+
+    // Observe the Room-backed playback repository directly. The UI StateFlow also
+    // combines Media3 session updates, which are intentionally independent from
+    // the persisted queue transaction and are not needed to verify this contract.
+    val playbackRepository = app.container.playbackRepository
+    val playbackQueue = runBlocking {
+      kotlinx.coroutines.withTimeout(10_000) {
+        playbackRepository.queue.first { queue ->
+          queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id }
+        }
+      }
     }
-    val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
-    val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
+    val playbackStateAfterTap = runBlocking {
+      kotlinx.coroutines.withTimeout(10_000) {
+        playbackRepository.playbackState.first { state ->
+          state.currentEntryId == playbackQueue.first { it.entry.sourcePlaylistEntryId == tappedEntry.id }.entry.id
+        }
+      }
+    }
     assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.sourcePlaylistEntryId })
     assertEquals(
       playbackQueue.first { it.sourcePlaylistEntryId == tappedEntry.id }.id,
