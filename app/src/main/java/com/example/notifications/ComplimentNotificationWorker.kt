@@ -42,7 +42,7 @@ class ComplimentNotificationWorker(
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-      .setSmallIcon(R.mipmap.ic_launcher)
+      .setSmallIcon(R.drawable.ic_notification_star)
       .setContentTitle("A reminder for your star power ✨")
       .setContentText(message)
       .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -59,6 +59,7 @@ class ComplimentNotificationWorker(
     val MESSAGES = listOf(
       "I love you. Keep shining.",
       "Your fans love your voice.",
+      "The guys love your voice — keep singing.",
       "You are a star. Never forget it.",
       "You are so sexy — own the stage.",
       "You are the prettiest, inside and out.",
