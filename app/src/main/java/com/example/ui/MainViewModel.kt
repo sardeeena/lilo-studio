@@ -61,6 +61,7 @@ data class MainUiState(
   val filteredMediaItems: List<MediaItemEntity> = emptyList(),
   val folders: List<MediaFolderEntity> = emptyList(),
   val libraryFilter: LibraryMediaFilter = LibraryMediaFilter.ALL,
+  val libraryFolderFilter: String? = null,
   val libraryQuery: String = "",
   val librarySort: LibrarySortOption = LibrarySortOption.DATE_ADDED,
   val sortAscending: Boolean = false,
@@ -111,6 +112,7 @@ class MainViewModel(
 ) : ViewModel() {
 
   private val libraryFilterState = MutableStateFlow(LibraryMediaFilter.ALL)
+  private val libraryFolderFilterState = MutableStateFlow<String?>(null)
   private val libraryQueryState = MutableStateFlow("")
   private val librarySortState = MutableStateFlow(LibrarySortOption.DATE_ADDED)
   private val sortAscendingState = MutableStateFlow(false)
@@ -128,11 +130,12 @@ class MainViewModel(
   private val libraryControlsFlow =
     combine(
       libraryFilterState,
+      libraryFolderFilterState,
       libraryQueryState,
       librarySortState,
       sortAscendingState,
-    ) { filter, query, sort, ascending ->
-      LibraryControls(filter, query, sort, ascending)
+    ) { filter, folderTreeUri, query, sort, ascending ->
+      LibraryControls(filter, folderTreeUri, query, sort, ascending)
     }
 
   private val libraryCoreFlow =
@@ -250,6 +253,7 @@ class MainViewModel(
         filteredMediaItems = filtered,
         folders = lib.folders,
         libraryFilter = controls.filter,
+        libraryFolderFilter = controls.folderTreeUri,
         libraryQuery = controls.query,
         librarySort = controls.sort,
         sortAscending = controls.ascending,
@@ -299,7 +303,8 @@ class MainViewModel(
             item.trackTitle?.contains(q, ignoreCase = true) == true ||
             item.artist?.contains(q, ignoreCase = true) == true ||
             item.album?.contains(q, ignoreCase = true) == true
-        matchesType && matchesQuery
+        val matchesFolder = controls.folderTreeUri == null || item.sourceTreeUri == controls.folderTreeUri
+        matchesType && matchesFolder && matchesQuery
       }
 
     val comparator =
@@ -326,6 +331,10 @@ class MainViewModel(
 
   fun setLibraryFilter(filter: LibraryMediaFilter) {
     libraryFilterState.value = filter
+  }
+
+  fun setLibraryFolderFilter(treeUri: String?) {
+    libraryFolderFilterState.value = treeUri
   }
 
   fun setLibrarySearchQuery(query: String) {
@@ -358,6 +367,7 @@ class MainViewModel(
   }
 
   fun clearIndexedLibrary() {
+    libraryFolderFilterState.value = null
     viewModelScope.launch {
       playbackSelectionMutex.withLock {
         playbackController.pause()
@@ -370,6 +380,8 @@ class MainViewModel(
   }
 
   fun removeFolderReference(folderId: Long) {
+    val folder = uiState.value.folders.firstOrNull { it.id == folderId }
+    if (folder?.treeUri == libraryFolderFilterState.value) libraryFolderFilterState.value = null
     viewModelScope.launch { libraryRepository.removeFolderReference(folderId) }
   }
 
@@ -804,6 +816,7 @@ class MainViewModel(
 
   private data class LibraryControls(
     val filter: LibraryMediaFilter,
+    val folderTreeUri: String?,
     val query: String,
     val sort: LibrarySortOption,
     val ascending: Boolean,
