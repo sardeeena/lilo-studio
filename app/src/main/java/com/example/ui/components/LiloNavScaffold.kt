@@ -320,6 +320,8 @@ fun LiloStudioRoot(
                 onNavigate = navigateTo,
                 onOpenPlaylist = openPlaylist,
                 onOpenQueue = openQueue,
+                playMediaNow = playMediaNow,
+                playPlaylistEntryNow = playPlaylistEntryNow,
               )
               if (showMiniVideo) {
                 MiniVideoPlayerOverlay(
@@ -445,6 +447,8 @@ private fun LiloNavHost(
   onNavigate: (MainDestination) -> Unit,
   onOpenPlaylist: (Long) -> Unit,
   onOpenQueue: () -> Unit,
+  playMediaNow: (Long) -> Unit,
+  playPlaylistEntryNow: (Long, List<com.example.data.local.db.PlaylistEntryEntity>, Long) -> Unit,
 ) {
   NavHost(
     navController = navController,
