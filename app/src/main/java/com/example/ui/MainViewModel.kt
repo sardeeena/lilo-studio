@@ -554,13 +554,28 @@ class MainViewModel(
 
   private suspend fun startQueueEntryNow(entryId: Long) {
     requestedPlaybackEntryId.value = entryId
-    playbackRepository.setCurrentQueueEntry(entryId)
-    uiState.first { state ->
-      state.queue.any { it.entry.id == entryId } &&
-        state.playbackState.currentEntryId == entryId
+    try {
+      playbackRepository.setCurrentQueueEntry(entryId)
+
+      // Wait on the source-of-truth Room flows, not uiState. uiState also
+      // depends on the playback controller session, while the controller
+      // itself needs this queue before it can start the selected entry.
+      // Waiting for uiState here creates a feedback dependency and can leave
+      // playlist taps suspended indefinitely on a cold controller.
+      val queue = playbackRepository.queue.first { items ->
+        items.any { it.entry.id == entryId }
+      }
+      val state = playbackRepository.playbackState.first { it.currentEntryId == entryId }
+
+      playbackController.bindQueue(
+        queue = queue,
+        currentEntryId = entryId,
+        positionMs = state.currentPosition,
+      )
+      playbackController.playEntry(entryId)
+    } finally {
+      requestedPlaybackEntryId.value = null
     }
-    playbackController.playEntry(entryId)
-    requestedPlaybackEntryId.value = null
   }
 
   fun appendMediaToQueue(mediaIds: List<Long>) {
