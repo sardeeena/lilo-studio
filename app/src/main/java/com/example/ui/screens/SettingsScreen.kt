@@ -51,6 +51,7 @@ fun SettingsScreen(
   onSubtitleSizeChange: (Int) -> Unit,
   onBackgroundAudioChange: (Boolean) -> Unit,
   onRememberBrightnessChange: (Boolean) -> Unit,
+  onComplimentNotificationsChange: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier.fillMaxSize().testTag("screen_settings")) {
@@ -242,6 +243,19 @@ fun SettingsScreen(
             checked = preferences.rememberBrightness,
             testTag = "settings_switch_brightness",
             onCheckedChange = onRememberBrightnessChange,
+          )
+        }
+      }
+
+      item {
+        SettingsCard(title = "Daily Superstar Reminders") {
+          Text("A little love in your notification bar, with a different encouraging message about every 8 hours.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          SettingsSwitchRow(
+            title = "Compliment notifications",
+            subtitle = "Around 3 gentle reminders per day. You can turn them off anytime.",
+            checked = preferences.complimentNotificationsEnabled,
+            testTag = "settings_switch_compliment_notifications",
+            onCheckedChange = onComplimentNotificationsChange,
           )
         }
       }
