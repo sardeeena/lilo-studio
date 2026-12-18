@@ -12,6 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,9 +45,15 @@ class MainActivity : ComponentActivity() {
         if (!granted) Toast.makeText(context, "Notifications are disabled. You can enable them in Android Settings.", Toast.LENGTH_LONG).show()
       }
 
+      var previousNotificationsEnabled by remember {
+        mutableStateOf(uiState.preferences.complimentNotificationsEnabled)
+      }
       LaunchedEffect(uiState.preferences.complimentNotificationsEnabled) {
-        val workManager = WorkManager.getInstance(context)
-        if (uiState.preferences.complimentNotificationsEnabled) {
+        val enabled = uiState.preferences.complimentNotificationsEnabled
+        // Do not initialize WorkManager on every clean launch when reminders are off.
+        // Robolectric and lightweight app startup do not need its scheduler in this state.
+        if (enabled) {
+          val workManager = WorkManager.getInstance(context)
           val request = PeriodicWorkRequestBuilder<ComplimentNotificationWorker>(8, TimeUnit.HOURS)
             .setInitialDelay(1, TimeUnit.HOURS)
             .build()
@@ -54,9 +62,10 @@ class MainActivity : ComponentActivity() {
             ExistingPeriodicWorkPolicy.UPDATE,
             request,
           )
-        } else {
-          workManager.cancelUniqueWork("lilo_compliment_reminders")
+        } else if (previousNotificationsEnabled) {
+          WorkManager.getInstance(context).cancelUniqueWork("lilo_compliment_reminders")
         }
+        previousNotificationsEnabled = enabled
       }
 
       LiloStudioTheme(themeMode = uiState.preferences.themeMode) {
