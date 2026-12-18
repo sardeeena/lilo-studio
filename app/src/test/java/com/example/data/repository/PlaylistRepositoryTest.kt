@@ -95,6 +95,22 @@ class PlaylistRepositoryTest {
   }
 
   @Test
+  fun `new empty playlists are immediately present in the visible summary stream`() = runTest {
+    val created =
+      repository.createPlaylist("Visible Empty Playlist") as PlaylistMutationResult.Success
+
+    val summaries = repository.playlistSummaries.first()
+    val summary = summaries.firstOrNull { it.playlist.id == created.playlistId }
+
+    assertNotNull("Created playlist must appear even before media is added", summary)
+    assertEquals("Visible Empty Playlist", summary?.playlist?.name)
+    assertEquals(0, summary?.entryCount)
+    assertEquals(0L, summary?.totalDuration)
+    assertEquals(0, summary?.audioCount)
+    assertEquals(0, summary?.videoCount)
+  }
+
+  @Test
   fun `crud lifecycle duplicate playlist and clear preserve library media`() = runTest {
     val audioId = seedMedia("content://a/1", "Track.flac", MediaType.AUDIO, 120_000L)
     val videoId = seedMedia("content://v/1", "Clip.mp4", MediaType.VIDEO, 240_000L)

@@ -103,6 +103,7 @@ import java.util.Date
 fun LibraryScreen(
   uiState: MainUiState,
   onFilterSelected: (LibraryMediaFilter) -> Unit,
+  onFolderFilterSelected: (String?) -> Unit,
   onSearchQueryChange: (String) -> Unit,
   onSortSelected: (LibrarySortOption) -> Unit,
   onImportFolder: (Uri) -> Unit,
@@ -129,11 +130,14 @@ fun LibraryScreen(
       }
     }
 
+  val importFilesLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+      if (uris.isNotEmpty()) onImportDocuments(uris)
+    }
+
   val reconnectDocumentLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-      if (uri != null) {
-        onImportDocuments(listOf(uri))
-      }
+      if (uri != null) onImportDocuments(listOf(uri))
     }
 
   var inspectedItem by remember { mutableStateOf<MediaItemEntity?>(null) }
@@ -186,7 +190,16 @@ fun LibraryScreen(
                 modifier = Modifier.size(18.dp),
               )
               Spacer(modifier = Modifier.size(6.dp))
-              Text("Browse Storage")
+              Text("Browse Folder")
+            }
+            OutlinedButton(
+              onClick = { importFilesLauncher.launch(arrayOf("audio/*", "video/*")) },
+              enabled = !uiState.scanProgress.isScanning,
+              modifier = Modifier.testTag("library_add_files_btn"),
+            ) {
+              Icon(Icons.Filled.NoteAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(modifier = Modifier.size(6.dp))
+              Text("Browse Files")
             }
             if (uiState.folders.isNotEmpty() || uiState.mediaItems.isNotEmpty()) {
               OutlinedButton(
@@ -307,6 +320,37 @@ fun LibraryScreen(
               }
             }
 
+            if (uiState.folders.isNotEmpty()) {
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                FilterChip(
+                  selected = uiState.libraryFolderFilter == null,
+                  onClick = { onFolderFilterSelected(null) },
+                  modifier = Modifier.testTag("library_folder_filter_all"),
+                  label = { Text("All folders") },
+                  colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                  ),
+                )
+                uiState.folders.forEach { folder ->
+                  val count = uiState.mediaItems.count { it.sourceTreeUri == folder.treeUri }
+                  FilterChip(
+                    selected = uiState.libraryFolderFilter == folder.treeUri,
+                    onClick = { onFolderFilterSelected(folder.treeUri) },
+                    modifier = Modifier.testTag("library_folder_filter_${folder.id}"),
+                    label = { Text("${folder.displayName} ($count)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = FilterChipDefaults.filterChipColors(
+                      selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                      selectedLabelColor = MaterialTheme.colorScheme.primary,
+                    ),
+                  )
+                }
+              }
+            }
+
             FlowRow(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -420,6 +464,7 @@ fun LibraryScreen(
             val emptyTitle =
               when {
                 isQueryActive -> "No Matching Media Found"
+                uiState.libraryFolderFilter != null -> "No Media in This Folder"
                 uiState.libraryFilter == LibraryMediaFilter.ALL -> "No Local Media Indexed Yet"
                 uiState.libraryFilter == LibraryMediaFilter.AUDIO -> "No Audio Files Indexed Yet"
                 else -> "No Video Files Indexed Yet"
@@ -427,6 +472,8 @@ fun LibraryScreen(
             val emptyDesc =
               if (isQueryActive) {
                 "No items match \"${uiState.libraryQuery}\". Try clearing the search filter."
+              } else if (uiState.libraryFolderFilter != null) {
+                "This imported folder currently has no indexed media files."
               } else {
                 "Select local folders or individual audio and video files using Android's Storage Access Framework. Original files stay untouched in their folders."
               }

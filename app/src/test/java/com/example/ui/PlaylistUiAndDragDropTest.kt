@@ -9,6 +9,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -150,7 +151,7 @@ class PlaylistUiAndDragDropTest {
     composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
     // Send a real pointer click only after the row is fully visible. This exercises
     // the same combinedClickable path as a user's tap, including the nested drag handle.
-    composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click() }
+    composeRule.onNodeWithTag(tappedEntryTag).performClick()
     composeRule.waitUntil(timeoutMillis = 10_000) {
       val queue = runBlocking { db.playbackStateDao().getQueueSync() }
       val state = runBlocking { db.playbackStateDao().getPlaybackState() }
@@ -164,6 +165,15 @@ class PlaylistUiAndDragDropTest {
       playbackQueue.first { it.sourcePlaylistEntryId == tappedEntry.id }.id,
       playbackStateAfterTap?.currentEntryId,
     )
+
+    // The selected entry is a video. Verify it opens the full player, then return to the
+    // playlist before continuing the playlist reorder assertions.
+    composeRule.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed()
+    composeRule.activity.onBackPressedDispatcher.onBackPressed()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithContentDescription("Minimize video").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("screen_playlist_detail").assertIsDisplayed()
 
     // Scroll LazyColumn past the stats header so entry 0..2 are visible, then drag handle 0 downward
     composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(2)

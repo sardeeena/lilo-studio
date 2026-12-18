@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -111,6 +114,8 @@ fun PlaylistDetailScreen(
   onClearPlaylist: (Long) -> Unit,
   onDeletePlaylist: (Long) -> Unit,
   onAppendMediaToPlaylist: (playlistId: Long, mediaIds: List<Long>) -> Unit,
+  onImportDocumentsToPlaylist: (playlistId: Long, uris: List<Uri>) -> Unit,
+  onImportFolderToPlaylist: (playlistId: Long, treeUri: Uri) -> Unit,
   onCreatePlaylistAndAdd: suspend (name: String, mediaIds: List<Long>) -> PlaylistMutationResult,
   onRemoveEntries: (playlistId: Long, entryIds: Set<Long>) -> Unit,
   onReorderEntries: (playlistId: Long, orderedEntryIds: List<Long>) -> Unit,
@@ -128,6 +133,17 @@ fun PlaylistDetailScreen(
   var showClearDialog by remember { mutableStateOf(false) }
   var showDeleteDialog by remember { mutableStateOf(false) }
   var topMenuExpanded by remember { mutableStateOf(false) }
+
+  val importFilesLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+      val playlistId = playlist?.id
+      if (playlistId != null && uris.isNotEmpty()) onImportDocumentsToPlaylist(playlistId, uris)
+    }
+  val importFolderLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+      val playlistId = playlist?.id
+      if (playlistId != null && uri != null) onImportFolderToPlaylist(playlistId, uri)
+    }
 
   // Keep selection valid after deletions without losing selection during reorder
   LaunchedEffect(entries) {
@@ -558,6 +574,14 @@ fun PlaylistDetailScreen(
       loadThumbnail = onLoadThumbnail,
       onDismiss = { showAddMediaPicker = false },
       onAddMediaIds = { ids -> onAppendMediaToPlaylist(playlist.id, ids) },
+      onBrowseFiles = {
+        showAddMediaPicker = false
+        importFilesLauncher.launch(arrayOf("audio/*", "video/*"))
+      },
+      onBrowseFolder = {
+        showAddMediaPicker = false
+        importFolderLauncher.launch(null)
+      },
     )
   }
 
