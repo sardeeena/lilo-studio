@@ -358,6 +358,43 @@ class MainViewModel(
     libraryRepository.launchDocumentsImport(viewModelScope, uris)
   }
 
+  fun importDocumentsIntoPlaylist(playlistId: Long, uris: List<Uri>) {
+    if (uris.isEmpty()) return
+    viewModelScope.launch {
+      val scan = libraryRepository.importDocumentsNow(uris)
+      val mediaIds =
+        uris.mapNotNull { uri -> libraryRepository.getByContentUri(uri.toString()) }
+          .filter { it.availabilityStatus == MediaAvailability.AVAILABLE }
+          .map { it.id }
+      if (mediaIds.isNotEmpty()) {
+        playlistRepository.appendMedia(playlistId, mediaIds)
+        statusMessageState.value =
+          "Added ${mediaIds.size} file${if (mediaIds.size == 1) "" else "s"} to playlist"
+      } else {
+        statusMessageState.value =
+          scan?.errorMessage ?: "No supported audio or video files were imported"
+      }
+    }
+  }
+
+  fun importFolderIntoPlaylist(playlistId: Long, treeUri: Uri) {
+    viewModelScope.launch {
+      val scan = libraryRepository.importFolderNow(treeUri)
+      val mediaIds =
+        libraryRepository.getBySourceTreeUri(treeUri.toString())
+          .filter { it.availabilityStatus == MediaAvailability.AVAILABLE }
+          .map { it.id }
+      if (mediaIds.isNotEmpty()) {
+        playlistRepository.appendMedia(playlistId, mediaIds)
+        statusMessageState.value =
+          "Added ${mediaIds.size} file${if (mediaIds.size == 1) "" else "s"} from folder"
+      } else {
+        statusMessageState.value =
+          scan?.errorMessage ?: "No supported audio or video files were found in that folder"
+      }
+    }
+  }
+
   fun rescanLibrary() {
     libraryRepository.launchRescanAll(viewModelScope)
   }
