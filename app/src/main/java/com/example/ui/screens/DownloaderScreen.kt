@@ -192,7 +192,17 @@ fun DownloaderScreen() {
           placeholder = { Text("video.mp4") },
           singleLine = true,
         )
-        if (isYoutubeUrl) {\n          Text("Download format", style = MaterialTheme.typography.labelLarge)\n          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.AUDIO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.AUDIO.name) "✓ Audio" else "Audio") }\n            TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.VIDEO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.VIDEO.name) "✓ Video" else "Video") }\n          }\n          Text("Only download videos or audio you own or are authorized to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n        }\n        Button(\n          onClick = ::startDownload,\n          enabled = url.isNotBlank() && !youtubeDownloading,
+        if (isYoutubeUrl) {
+          Text("Download format", style = MaterialTheme.typography.labelLarge)
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.AUDIO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.AUDIO.name) "✓ Audio" else "Audio") }
+            TextButton(onClick = { youtubeFormat = YoutubeDownloadFormat.VIDEO.name }, enabled = !youtubeDownloading) { Text(if (youtubeFormat == YoutubeDownloadFormat.VIDEO.name) "✓ Video" else "Video") }
+          }
+          Text("Only download videos or audio you own or are authorized to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Button(
+          onClick = ::startDownload,
+          enabled = url.isNotBlank() && !youtubeDownloading,
           modifier = Modifier.fillMaxWidth().testTag("downloader_start_btn"),
         ) {
           Icon(Icons.Filled.Download, contentDescription = null)
