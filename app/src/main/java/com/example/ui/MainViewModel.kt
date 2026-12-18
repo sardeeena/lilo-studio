@@ -835,6 +835,10 @@ class MainViewModel(
     viewModelScope.launch { preferencesRepository.setAutoPlayNext(enabled) }
   }
 
+  fun setComplimentNotificationsEnabled(enabled: Boolean) {
+    viewModelScope.launch { preferencesRepository.setComplimentNotificationsEnabled(enabled) }
+  }
+
   fun skipNextInQueue() {
     playbackController.skipNext()
   }
