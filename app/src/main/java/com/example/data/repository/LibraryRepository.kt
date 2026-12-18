@@ -76,6 +76,15 @@ class LibraryRepository(
     }
   }
 
+  suspend fun importDocumentsNow(uris: List<Uri>): ScanProgress? =
+    if (uris.isEmpty()) null else scanner?.importDocuments(uris)
+
+  suspend fun importFolderNow(treeUri: Uri): ScanProgress? =
+    scanner?.importFolder(treeUri)
+
+  suspend fun getBySourceTreeUri(treeUri: String): List<MediaItemEntity> =
+    mediaItemDao.getBySourceTreeUri(treeUri)
+
   fun launchRescanAll(scope: CoroutineScope) {
     scanner?.launchRescanAll(scope)
   }
