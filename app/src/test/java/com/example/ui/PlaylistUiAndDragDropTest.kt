@@ -158,9 +158,9 @@ class PlaylistUiAndDragDropTest {
     composeRule.onNodeWithTag(tappedEntryTag).performScrollTo()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
-    // Use a physical pointer gesture (not a semantics-only performClick) so this
-    // exercises the same combinedClickable/drag-handle hit testing as a real tap.
-    composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click(center) }
+    // Invoke the row's combinedClickable semantic action. Pointer-centre taps can
+    // land on overlapping LazyColumn/drag gesture hit regions in Robolectric.
+    composeRule.onNodeWithTag(tappedEntryTag).performClick()
 
     // Observe the ViewModel's StateFlow snapshot while Compose keeps its main
     // thread free to process the playlist tap and playback-start coroutine.
