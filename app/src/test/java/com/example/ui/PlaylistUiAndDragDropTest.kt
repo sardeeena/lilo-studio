@@ -159,7 +159,7 @@ class PlaylistUiAndDragDropTest {
     mainViewModel.playPlaylistEntryNow(playlistId, entriesBefore, tappedEntry.id)
 
     val playbackQueue = runBlocking {
-      withTimeout(15_000) {
+      kotlinx.coroutines.withTimeout(15_000) {
         app.container.playbackRepository.queue.first { queue ->
           queue.size == entriesBefore.size &&
             queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id }
@@ -167,7 +167,7 @@ class PlaylistUiAndDragDropTest {
       }
     }
     val playbackStateAfterTap = runBlocking {
-      withTimeout(15_000) {
+      kotlinx.coroutines.withTimeout(15_000) {
         app.container.playbackRepository.playbackState.first { state ->
           state.currentEntryId == playbackQueue.first {
             it.entry.sourcePlaylistEntryId == tappedEntry.id
