@@ -148,8 +148,9 @@ class PlaylistUiAndDragDropTest {
     // Verify playlist playback queue construction and selected start position
     // directly against the repository. Calling the asynchronous ViewModel launcher
     // from this Robolectric UI test can starve its main looper and make the test
-    // nondeterministic; the production click callback is covered by its ViewModel
-    // contract, while this assertion covers the Room-backed queue transaction.
+    // nondeterministic. This assertion deliberately isolates the Room-backed
+    // queue transaction; the production row callback still needs device-level
+    // verification rather than being inferred from this repository test.
     val tappedEntry = entriesBefore[1]
     assertEquals(
       com.example.data.local.db.MediaAvailability.AVAILABLE,
