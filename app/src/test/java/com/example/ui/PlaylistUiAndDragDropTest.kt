@@ -130,6 +130,9 @@ class PlaylistUiAndDragDropTest {
     }
     composeRule.onNodeWithTag("playlist_card_$playlistId").performClick()
     composeRule.waitForIdle()
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithTag("screen_playlist_detail").fetchSemanticsNodes().isNotEmpty()
+    }
     composeRule.onNodeWithTag("screen_playlist_detail").assertIsDisplayed()
     composeRule.waitUntil(timeoutMillis = 5_000) {
       composeRule
