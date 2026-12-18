@@ -42,7 +42,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -436,6 +435,7 @@ fun LiloStudioRoot(
             onOpenQueue = openQueue,
             playMediaNow = playMediaNow,
             playPlaylistEntryNow = playPlaylistEntryNow,
+            onRequestNotificationPermission = onRequestNotificationPermission,
           )
           if (showMiniVideo) {
             MiniVideoPlayerOverlay(
