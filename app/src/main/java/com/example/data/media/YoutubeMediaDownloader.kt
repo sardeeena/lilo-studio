@@ -28,7 +28,8 @@ class YoutubeMediaDownloader(private val context: Context) {
     onProgress: (Float, String) -> Unit,
   ): YoutubeDownloadResult = withContext(Dispatchers.IO) {
     require(isSupportedYoutubeUrl(url)) { "Enter a valid YouTube video URL." }
-    val outputDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "youtube").apply {
+    val downloadRoot = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+    val outputDir = File(downloadRoot, "youtube").apply {
       if (!exists() && !mkdirs()) error("Unable to create the download folder.")
     }
     val before = outputDir.listFiles()?.map { it.absolutePath }?.toSet().orEmpty()
