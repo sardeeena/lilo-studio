@@ -422,6 +422,8 @@ fun LiloStudioRoot(
             onNavigate = navigateTo,
             onOpenPlaylist = openPlaylist,
             onOpenQueue = openQueue,
+            playMediaNow = playMediaNow,
+            playPlaylistEntryNow = playPlaylistEntryNow,
           )
           if (showMiniVideo) {
             MiniVideoPlayerOverlay(
