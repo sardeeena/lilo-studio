@@ -162,21 +162,18 @@ class PlaylistUiAndDragDropTest {
     // exercises the same combinedClickable/drag-handle hit testing as a real tap.
     composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click(center) }
 
-    // Poll Room's synchronous DAO snapshot instead of collecting Flow emissions.
-    // The Robolectric Media3 service can delay Flow/idling synchronization even
-    // after the playlist queue transaction has committed.
+    // Observe the ViewModel's StateFlow snapshot while Compose keeps its main
+    // thread free to process the playlist tap and playback-start coroutine.
     composeRule.waitUntil(timeoutMillis = 15_000) {
-      runBlocking {
-        val queue = db.playbackStateDao().getQueueSync()
-        queue.size == entriesBefore.size &&
-          queue.map { it.sourcePlaylistEntryId } == entriesBefore.map { it.id }
-      }
+      val queue = mainViewModel.uiState.value.queue
+      queue.size == entriesBefore.size &&
+        queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id }
     }
-    val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
-    val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
-    val selectedQueueEntry = playbackQueue.first { it.sourcePlaylistEntryId == tappedEntry.id }
-    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.sourcePlaylistEntryId })
-    assertEquals(selectedQueueEntry.id, playbackStateAfterTap?.currentEntryId)
+    val playbackQueue = mainViewModel.uiState.value.queue
+    val playbackStateAfterTap = mainViewModel.uiState.value.playbackState
+    val selectedQueueEntry = playbackQueue.first { it.entry.sourcePlaylistEntryId == tappedEntry.id }
+    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.entry.sourcePlaylistEntryId })
+    assertEquals(selectedQueueEntry.entry.id, playbackStateAfterTap.currentEntryId)
 
     // The selected entry is a video. Verify it opens the full player, then return to the
     // playlist before continuing the playlist reorder assertions.
