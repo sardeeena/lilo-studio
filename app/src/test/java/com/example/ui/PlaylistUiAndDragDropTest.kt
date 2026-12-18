@@ -162,30 +162,21 @@ class PlaylistUiAndDragDropTest {
     // exercises the same combinedClickable/drag-handle hit testing as a real tap.
     composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click(center) }
 
-    // Observe the Room-backed playback repository directly. The UI StateFlow also
-    // combines Media3 session updates, which are intentionally independent from
-    // the persisted queue transaction and are not needed to verify this contract.
-    val playbackRepository = app.container.playbackRepository
-    val playbackQueue = runBlocking {
-      kotlinx.coroutines.withTimeout(30_000) {
-        playbackRepository.queue.first { queue ->
-          queue.size == entriesBefore.size &&
-            queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id }
-        }
+    // Poll Room's synchronous DAO snapshot instead of collecting Flow emissions.
+    // The Robolectric Media3 service can delay Flow/idling synchronization even
+    // after the playlist queue transaction has committed.
+    composeRule.waitUntil(timeoutMillis = 15_000) {
+      runBlocking {
+        val queue = db.playbackStateDao().getQueueSync()
+        queue.size == entriesBefore.size &&
+          queue.map { it.sourcePlaylistEntryId } == entriesBefore.map { it.id }
       }
     }
-    val playbackStateAfterTap = runBlocking {
-      kotlinx.coroutines.withTimeout(30_000) {
-        playbackRepository.playbackState.first { state ->
-          state.currentEntryId == playbackQueue.first { it.entry.sourcePlaylistEntryId == tappedEntry.id }.entry.id
-        }
-      }
-    }
-    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.entry.sourcePlaylistEntryId })
-    assertEquals(
-      playbackQueue.first { it.entry.sourcePlaylistEntryId == tappedEntry.id }.entry.id,
-      playbackStateAfterTap?.currentEntryId,
-    )
+    val playbackQueue = runBlocking { db.playbackStateDao().getQueueSync() }
+    val playbackStateAfterTap = runBlocking { db.playbackStateDao().getPlaybackState() }
+    val selectedQueueEntry = playbackQueue.first { it.sourcePlaylistEntryId == tappedEntry.id }
+    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.sourcePlaylistEntryId })
+    assertEquals(selectedQueueEntry.id, playbackStateAfterTap?.currentEntryId)
 
     // The selected entry is a video. Verify it opens the full player, then return to the
     // playlist before continuing the playlist reorder assertions.
