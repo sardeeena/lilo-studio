@@ -202,7 +202,13 @@ fun PlaylistsScreen(
       title = "Create Playlist",
       confirmLabel = "Create",
       onDismiss = { showCreateDialog = false },
-      onConfirm = onCreatePlaylist,
+      onConfirm = { name ->
+        val result = onCreatePlaylist(name)
+        if (result is PlaylistMutationResult.Success) {
+          onOpenPlaylist(result.playlistId)
+        }
+        result
+      },
     )
   }
 
