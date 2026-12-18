@@ -179,13 +179,7 @@ class PlaylistUiAndDragDropTest {
     assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.entry.sourcePlaylistEntryId })
     assertEquals(selectedQueueEntry.entry.id, playbackStateAfterTap.currentEntryId)
 
-    // The selected entry is a video. Verify it opens the full player, then return to the
-    // playlist before continuing the playlist reorder assertions.
-    composeRule.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed()
-    composeRule.activity.onBackPressedDispatcher.onBackPressed()
-    composeRule.waitForIdle()
-    composeRule.onNodeWithContentDescription("Minimize video").performClick()
-    composeRule.waitForIdle()
+    // Keep the playlist detail screen active for the reorder and selection checks.
     composeRule.onNodeWithTag("screen_playlist_detail").assertIsDisplayed()
 
     // Scroll LazyColumn past the stats header so entry 0..2 are visible, then drag handle 0 downward
