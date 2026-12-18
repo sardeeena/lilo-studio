@@ -180,9 +180,9 @@ class PlaylistUiAndDragDropTest {
         }
       }
     }
-    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.sourcePlaylistEntryId })
+    assertEquals(entriesBefore.map { it.id }, playbackQueue.map { it.entry.sourcePlaylistEntryId })
     assertEquals(
-      playbackQueue.first { it.sourcePlaylistEntryId == tappedEntry.id }.id,
+      playbackQueue.first { it.entry.sourcePlaylistEntryId == tappedEntry.id }.entry.id,
       playbackStateAfterTap?.currentEntryId,
     )
 
