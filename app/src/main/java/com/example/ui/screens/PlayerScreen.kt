@@ -80,7 +80,9 @@ fun PlayerScreen(
   onOpenQueue: () -> Unit,
 ) {
   var performanceLock by remember { mutableStateOf(false) }
-  var videoFullscreen by remember { mutableStateOf(false) }
+  var videoFullscreen by remember(uiState.currentQueueItem?.entry?.id) {
+    mutableStateOf(uiState.currentQueueItem?.media?.mediaType == MediaType.VIDEO)
+  }
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
   var volume by remember(viewModel) { mutableStateOf(1f) }
   var showVideoAudioPanel by remember { mutableStateOf(false) }
