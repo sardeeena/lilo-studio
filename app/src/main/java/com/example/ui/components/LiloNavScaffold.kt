@@ -43,6 +43,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -179,8 +187,11 @@ fun LiloStudioRoot(
   viewModel: MainViewModel,
   modifier: Modifier = Modifier,
   navController: NavHostController = rememberNavController(),
+  onRequestNotificationPermission: () -> Unit = {},
 ) {
   var dismissedMiniVideoEntryId by remember { mutableStateOf<Long?>(null) }
+  var showWelcome by remember { mutableStateOf(true) }
+  LaunchedEffect(Unit) { delay(3_000); showWelcome = false }
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentNavDestination = backStackEntry?.destination
   val snackbarHostState = remember { SnackbarHostState() }
@@ -322,6 +333,7 @@ fun LiloStudioRoot(
                 onOpenQueue = openQueue,
                 playMediaNow = playMediaNow,
                 playPlaylistEntryNow = playPlaylistEntryNow,
+                onRequestNotificationPermission = onRequestNotificationPermission,
               )
               if (showMiniVideo) {
                 MiniVideoPlayerOverlay(
@@ -451,6 +463,7 @@ private fun LiloNavHost(
   onOpenQueue: () -> Unit,
   playMediaNow: (Long) -> Unit,
   playPlaylistEntryNow: (Long, List<com.example.data.local.db.PlaylistEntryEntity>, Long) -> Unit,
+  onRequestNotificationPermission: () -> Unit,
 ) {
   NavHost(
     navController = navController,
@@ -613,7 +626,34 @@ private fun LiloNavHost(
         onSubtitleSizeChange = viewModel::setSubtitleFontSizeSp,
         onBackgroundAudioChange = viewModel::setBackgroundAudioEnabled,
         onRememberBrightnessChange = viewModel::setRememberBrightness,
+        onComplimentNotificationsChange = { enabled ->
+          viewModel.setComplimentNotificationsEnabled(enabled)
+          if (enabled) onRequestNotificationPermission()
+        },
       )
+    }
+    AnimatedVisibility(
+      visible = showWelcome,
+      enter = fadeIn(animationSpec = tween(450)) + scaleIn(initialScale = 0.82f, animationSpec = tween(450)),
+      exit = fadeOut(animationSpec = tween(350)) + scaleOut(targetScale = 0.94f, animationSpec = tween(350)),
+      modifier = Modifier.align(androidx.compose.ui.Alignment.Center),
+    ) {
+      Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = Color(0xF0181820),
+        shadowElevation = 28.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, StudioMagenta.copy(alpha = 0.75f)),
+      ) {
+        Column(
+          modifier = Modifier.padding(horizontal = 30.dp, vertical = 26.dp),
+          horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+          verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        ) {
+          Text("✦", color = StudioMagenta, style = MaterialTheme.typography.headlineLarge)
+          Text("Reminder:", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.titleMedium)
+          Text("You are the superstar", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        }
+      }
     }
   }
 }
