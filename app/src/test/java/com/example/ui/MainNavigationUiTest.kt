@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -43,6 +44,9 @@ class MainNavigationUiTest {
 
     composeRule.onNodeWithTag("library_filter_video").performClick()
     composeRule.waitForIdle()
+    composeRule.waitUntil(timeoutMillis = 5_000) {
+      composeRule.onAllNodesWithText("No Video Files Indexed Yet").fetchSemanticsNodes().isNotEmpty()
+    }
     composeRule.onNodeWithText("No Video Files Indexed Yet").performScrollTo().assertIsDisplayed()
 
     composeRule.onNodeWithTag("library_filter_all").performClick()
