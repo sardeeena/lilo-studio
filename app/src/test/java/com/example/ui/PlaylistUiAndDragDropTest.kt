@@ -151,7 +151,7 @@ class PlaylistUiAndDragDropTest {
     composeRule.onNodeWithTag(tappedEntryTag).assertIsDisplayed()
     // Send a real pointer click only after the row is fully visible. This exercises
     // the same combinedClickable path as a user's tap, including the nested drag handle.
-    composeRule.onNodeWithTag(tappedEntryTag).performTouchInput { click() }
+    composeRule.onNodeWithTag(tappedEntryTag).performClick()
     composeRule.waitUntil(timeoutMillis = 10_000) {
       val queue = runBlocking { db.playbackStateDao().getQueueSync() }
       val state = runBlocking { db.playbackStateDao().getPlaybackState() }
