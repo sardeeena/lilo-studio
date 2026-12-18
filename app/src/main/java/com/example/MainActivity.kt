@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
         if (!granted) Toast.makeText(context, "Notifications are disabled. You can enable them in Android Settings.", Toast.LENGTH_LONG).show()
       }
 
-      var previousNotificationsEnabled by remember {
+      val previousNotificationsEnabled = remember {
         mutableStateOf(uiState.preferences.complimentNotificationsEnabled)
       }
       LaunchedEffect(uiState.preferences.complimentNotificationsEnabled) {
@@ -62,10 +62,10 @@ class MainActivity : ComponentActivity() {
             ExistingPeriodicWorkPolicy.UPDATE,
             request,
           )
-        } else if (previousNotificationsEnabled) {
+        } else if (previousNotificationsEnabled.value) {
           WorkManager.getInstance(context).cancelUniqueWork("lilo_compliment_reminders")
         }
-        previousNotificationsEnabled = enabled
+        previousNotificationsEnabled.value = enabled
       }
 
       LiloStudioTheme(themeMode = uiState.preferences.themeMode) {
