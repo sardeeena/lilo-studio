@@ -541,6 +541,8 @@ private fun LiloNavHost(
         onClearPlaylist = viewModel::clearPlaylist,
         onDeletePlaylist = viewModel::deletePlaylist,
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
+        onImportDocumentsToPlaylist = viewModel::importDocumentsIntoPlaylist,
+        onImportFolderToPlaylist = viewModel::importFolderIntoPlaylist,
         onCreatePlaylistAndAdd = viewModel::createPlaylist,
         onRemoveEntries = viewModel::removePlaylistEntries,
         onReorderEntries = viewModel::commitPlaylistOrder,
