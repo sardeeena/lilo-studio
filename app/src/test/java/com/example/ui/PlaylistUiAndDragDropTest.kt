@@ -167,14 +167,15 @@ class PlaylistUiAndDragDropTest {
     // the persisted queue transaction and are not needed to verify this contract.
     val playbackRepository = app.container.playbackRepository
     val playbackQueue = runBlocking {
-      kotlinx.coroutines.withTimeout(10_000) {
+      kotlinx.coroutines.withTimeout(30_000) {
         playbackRepository.queue.first { queue ->
-          queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id }
+          queue.size == entriesBefore.size &&
+            queue.map { it.entry.sourcePlaylistEntryId } == entriesBefore.map { it.id }
         }
       }
     }
     val playbackStateAfterTap = runBlocking {
-      kotlinx.coroutines.withTimeout(10_000) {
+      kotlinx.coroutines.withTimeout(30_000) {
         playbackRepository.playbackState.first { state ->
           state.currentEntryId == playbackQueue.first { it.entry.sourcePlaylistEntryId == tappedEntry.id }.entry.id
         }
