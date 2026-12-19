@@ -58,6 +58,16 @@ class LyricsParserTest {
     assertEquals(1_600L, lines[1].words.single().timeMs)
   }
 
+
+  @Test fun lineTimedLyricsReceiveEstimatedWordCues() {
+    val line = parseLyrics("[00:10.00]Hello beautiful world").single()
+    val cues = estimateWordCues(line, 14_000L)
+    assertEquals(3, cues.size)
+    assertEquals(10_000L, cues.first().timeMs)
+    assertTrue(cues[1].timeMs > cues[0].timeMs)
+    assertTrue(cues[2].timeMs > cues[1].timeMs)
+  }
+
   private fun id3Tag(frameId: String, payload: ByteArray): ByteArray {
     val frame = ByteArrayOutputStream().apply {
       write(frameId.toByteArray())
