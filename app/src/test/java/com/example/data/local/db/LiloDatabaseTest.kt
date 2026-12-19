@@ -287,6 +287,12 @@ class LiloDatabaseTest {
     assertEquals(videoId, continuePlaying.first().media.id)
     assertTrue(database.favoriteDao().observeIsFavorite(audioId).first())
     assertTrue(database.favoriteDao().observeIsFavorite(videoId).first())
+
+    database.historyDao().clearResumePositions()
+    assertTrue(database.historyDao().observeContinueWatching().first().isEmpty())
+    val historyAfterResumeReset = database.historyDao().observeHistory().first()
+    assertEquals(1, historyAfterResumeReset.first { it.media.id == audioId }.history.playCount)
+    assertEquals(2, historyAfterResumeReset.first { it.media.id == videoId }.history.playCount)
   }
 
   @Test
