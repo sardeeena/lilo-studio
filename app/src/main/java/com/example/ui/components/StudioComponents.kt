@@ -253,7 +253,7 @@ fun MiniPlayerBar(
       LinearProgressIndicator(
         progress = { progressFraction.coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth().height(2.dp),
-        color = MaterialTheme.colorScheme.primary,
+        color = StudioMagenta,
         trackColor = MaterialTheme.colorScheme.outlineVariant,
       )
       Row(
