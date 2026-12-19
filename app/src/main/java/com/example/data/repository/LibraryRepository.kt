@@ -155,17 +155,19 @@ class LibraryRepository(
     positionMs: Long,
     incrementPlayCount: Boolean,
     now: Long = System.currentTimeMillis(),
-  ) {
+  ) = historyMutex.withLock {
     val previous = historyDao.getHistoryForMedia(mediaId)
     historyDao.upsertHistory(
       PlaybackHistoryEntity(
         mediaId = mediaId,
         lastPlayedAt = now,
         lastPosition = positionMs.coerceAtLeast(0L),
-        playCount = maxOf(1, (previous?.playCount ?: 0) + if (incrementPlayCount) 1 else 0),
+        playCount = (previous?.playCount ?: 0) + if (incrementPlayCount) 1 else 0,
       )
     )
   }
+
+  suspend fun clearResumePositions() = historyDao.clearResumePositions()
 
   suspend fun clearHistory() = historyDao.clearHistory()
 }
