@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +71,7 @@ import com.example.data.local.db.RepeatMode
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.components.formatDuration
+import com.example.ui.theme.StudioMagenta
 
 @OptIn(markerClass = [UnstableApi::class])
 @Composable
@@ -86,9 +88,8 @@ fun PlayerScreen(
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
   var volume by remember(viewModel) { mutableStateOf(1f) }
   var showVideoAudioPanel by remember { mutableStateOf(false) }
-  BackHandler(enabled = videoFullscreen || performanceLock) {
-    if (videoFullscreen) videoFullscreen = false
-    else if (performanceLock) performanceLock = false
+  BackHandler(enabled = true) {
+    if (performanceLock) performanceLock = false else onBack()
   }
   val hostView = LocalView.current
   val context = LocalContext.current
@@ -147,8 +148,8 @@ fun PlayerScreen(
             }
           }
         }
-        IconButton(onClick = { videoFullscreen = false }) {
-          Icon(Icons.Filled.FullscreenExit, contentDescription = "Exit fullscreen", tint = androidx.compose.ui.graphics.Color.White)
+        IconButton(onClick = onBack) {
+          Icon(Icons.Filled.Close, contentDescription = "Close player", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
       Column(
@@ -168,6 +169,11 @@ fun PlayerScreen(
           onValueChange = { viewModel.seekPlayback(it.toLong()) },
           valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
           enabled = current != null && duration > 0L && !performanceLock,
+          colors = SliderDefaults.colors(
+            thumbColor = StudioMagenta,
+            activeTrackColor = StudioMagenta,
+            inactiveTrackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f),
+          ),
         )
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -347,6 +353,11 @@ fun PlayerScreen(
             onValueChange = { viewModel.seekPlayback(it.toLong()) },
             valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
             enabled = current != null && duration > 0L && !performanceLock,
+            colors = SliderDefaults.colors(
+              thumbColor = StudioMagenta,
+              activeTrackColor = StudioMagenta,
+              inactiveTrackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f),
+            ),
           )
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -490,6 +501,11 @@ fun PlayerScreen(
           onValueChange = { viewModel.seekPlayback(it.toLong()) },
           valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
           enabled = current != null && duration > 0L && !performanceLock,
+          colors = SliderDefaults.colors(
+            thumbColor = StudioMagenta,
+            activeTrackColor = StudioMagenta,
+            inactiveTrackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f),
+          ),
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
           Text(formatDuration(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

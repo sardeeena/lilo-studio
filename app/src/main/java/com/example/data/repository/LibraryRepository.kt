@@ -14,6 +14,7 @@ import com.example.data.local.db.LiloDatabase
 import com.example.data.local.db.MediaItemDao
 import com.example.data.local.db.MediaItemEntity
 import com.example.data.local.db.MediaType
+import com.example.data.local.db.PlaybackHistoryEntity
 import com.example.data.media.DocumentTreeAccessor
 import com.example.data.media.MediaLibraryScanner
 import com.example.data.media.ScanProgress
@@ -22,6 +23,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.room.withTransaction
 
 class LibraryRepository(
@@ -45,6 +48,8 @@ class LibraryRepository(
   val recentlyPlayed: Flow<List<HistoryWithMedia>> = historyDao.observeRecentlyPlayed()
 
   val scanProgress: StateFlow<ScanProgress>? = scanner?.scanProgress
+
+  private val historyMutex = Mutex()
 
   fun observeMedia(filter: LibraryMediaFilter): Flow<List<MediaItemEntity>> =
     when (filter) {
@@ -141,6 +146,28 @@ class LibraryRepository(
       favoriteDao.addFavorite(FavoriteEntity(mediaId = mediaId, createdAt = now))
     }
   }
+
+  suspend fun playbackPosition(mediaId: Long): Long =
+    historyDao.getHistoryForMedia(mediaId)?.lastPosition ?: 0L
+
+  suspend fun recordPlayback(
+    mediaId: Long,
+    positionMs: Long,
+    incrementPlayCount: Boolean,
+    now: Long = System.currentTimeMillis(),
+  ) = historyMutex.withLock {
+    val previous = historyDao.getHistoryForMedia(mediaId)
+    historyDao.upsertHistory(
+      PlaybackHistoryEntity(
+        mediaId = mediaId,
+        lastPlayedAt = now,
+        lastPosition = positionMs.coerceAtLeast(0L),
+        playCount = (previous?.playCount ?: 0) + if (incrementPlayCount) 1 else 0,
+      )
+    )
+  }
+
+  suspend fun clearResumePositions() = historyDao.clearResumePositions()
 
   suspend fun clearHistory() = historyDao.clearHistory()
 }

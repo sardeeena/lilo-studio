@@ -83,6 +83,7 @@ fun HomeScreen(
   onAppendMediaToPlaylist: (Long, List<Long>) -> Unit,
   onAddToQueue: (List<Long>) -> Unit,
   onPlayMediaNow: (Long) -> Unit,
+  onResumeMedia: (Long) -> Unit,
   onPlayNext: (List<Long>) -> Unit,
   onAddPlaylistToQueue: (Long) -> Unit,
   onLoadThumbnail: suspend (String) -> ImageBitmap?,
@@ -277,6 +278,7 @@ fun HomeScreen(
                   title = item.media.trackTitle?.takeIf { it.isNotBlank() } ?: item.media.displayName,
                   meta =
                     "${item.media.mediaType.label} · Resume ${formatDuration(item.history.lastPosition)}",
+                  onClick = { onResumeMedia(item.media.id) },
                 )
               }
             }
@@ -326,6 +328,7 @@ fun HomeScreen(
                 HomeMediaCard(
                   title = item.media.trackTitle?.takeIf { it.isNotBlank() } ?: item.media.displayName,
                   meta = "${item.media.mediaType.label} · ${item.history.playCount} plays",
+                  onClick = { onPlayMediaNow(item.media.id) },
                 )
               }
             }

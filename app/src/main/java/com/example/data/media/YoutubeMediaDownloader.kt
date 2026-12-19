@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
+import dev.ffmpegkit_maintained.ytdlp.LogCallback
 import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
 import kotlinx.coroutines.Dispatchers
@@ -41,22 +42,38 @@ class YoutubeMediaDownloader(private val context: Context) {
     YtDlp.init(context.applicationContext)
     val request = YtDlpRequest(url)
       .setOutputTemplate(File(outputDir, "%(title).120B [%(id)s]_${System.currentTimeMillis()}.%(ext)s").absolutePath)
+      // yt-dlp-android 2.0.2 translates only a documented subset of CLI
+      // flags. Do not pass unsupported flags: its wrapper silently discards them.
       .addOption("-f", formatSelector)
       .addOption("--no-playlist")
-      .addOption("--remote-components", "ejs:github")
-      .addOption("--extractor-args", "youtube:player_client=default,android_vr")
-      .addOption("--retries", "5")
-      .addOption("--fragment-retries", "5")
       .addOption("--newline")
-      .addOption("--no-warnings")
-      .also { request -> cookiesFile?.takeIf { it.isFile && it.length() > 0L }?.let { request.addOption("--cookies", it.absolutePath) } }
-    val response = YtDlp.executeAsync(request, DownloadProgressCallback { progress, eta, line ->
-      onProgress(progress.coerceIn(0f, 100f), line.ifBlank { if (eta > 0) "About $eta seconds remaining" else "Downloading…" })
-    }).get(2, TimeUnit.HOURS)
+      .also { request ->
+        cookiesFile?.takeIf { it.isFile && it.length() > 0L }
+          ?.let { request.addOption("--cookies", it.absolutePath) }
+      }
+    // executeAsync() discards yt-dlp stdout/stderr in 2.0.2. executeDebug()
+    // forwards logger messages, so surface real extractor/network failures.
+    val logLines = java.util.Collections.synchronizedList(mutableListOf<String>())
+    val response = YtDlp.executeDebug(
+      request,
+      LogCallback { level, message -> logLines.add("[$level] $message") },
+      DownloadProgressCallback { progress, eta, line ->
+        onProgress(
+          progress.coerceIn(0f, 100f),
+          line.ifBlank { if (eta > 0) "About $eta seconds remaining" else "Downloading…" },
+        )
+      },
+    ).get(2, TimeUnit.HOURS)
+    val details = synchronized(logLines) {
+      logLines.takeLast(20).joinToString("\n").ifBlank {
+        "yt-dlp exited with code ${response.exitCode}."
+      }
+    }
     check(response.isSuccess) {
-      val details = response.errorOutput.ifBlank { "yt-dlp exited with code ${response.exitCode}." }
-      if (details.contains("403", ignoreCase = true) || details.contains("Forbidden", ignoreCase = true)) {
-        "YouTube rejected the request (HTTP 403). Import a fresh YouTube cookies.txt file from a browser signed into YouTube, then retry. Some videos may still be restricted by YouTube."
+      if (details.contains("403", ignoreCase = true) ||
+        details.contains("Forbidden", ignoreCase = true)
+      ) {
+        "YouTube rejected the request (HTTP 403). Import fresh cookies.txt from a browser signed into YouTube and retry. Some videos may still be restricted by YouTube. Details: ${details.take(700)}"
       } else "YouTube download failed: ${details.take(900)}"
     }
     val completed = outputDir.listFiles()
