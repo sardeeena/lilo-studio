@@ -686,6 +686,9 @@ interface HistoryDao {
   @Query("DELETE FROM playback_history WHERE media_id = :mediaId")
   suspend fun deleteHistoryForMedia(mediaId: Long)
 
+  @Query("UPDATE playback_history SET last_position = 0")
+  suspend fun clearResumePositions()
+
   @Query("DELETE FROM playback_history")
   suspend fun clearHistory()
 }
