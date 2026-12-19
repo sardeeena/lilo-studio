@@ -71,6 +71,7 @@ import com.example.data.local.db.RepeatMode
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.components.formatDuration
+import com.example.ui.components.LyricsStage
 import com.example.ui.theme.StudioMagenta
 
 @OptIn(markerClass = [UnstableApi::class])
@@ -394,12 +395,23 @@ fun PlayerScreen(
             ),
         contentAlignment = Alignment.Center,
       ) {
-        Icon(
-          imageVector = Icons.Filled.MusicNote,
-          contentDescription = "Audio artwork",
-          tint = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(112.dp),
-        )
+        if (current != null) {
+          LyricsStage(
+            mediaId = current.media.id,
+            title = title,
+            artist = artist,
+            durationMs = duration,
+            positionMs = position,
+            modifier = Modifier.fillMaxSize(),
+          )
+        } else {
+          Icon(
+            imageVector = Icons.Filled.MusicNote,
+            contentDescription = "Audio artwork",
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(112.dp),
+          )
+        }
       }
     }
 
