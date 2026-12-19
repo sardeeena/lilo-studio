@@ -173,10 +173,14 @@ fun LyricsStage(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
             itemsIndexed(displayLines) { index, line ->
               val current = timedLines.isNotEmpty() && index == activeIndex
+              val nextLineTime = timedLines.getOrNull(index + 1)?.timeMs
+              val displayWords = line.words.ifEmpty {
+                if (line.timeMs != null) estimateWordCues(line, nextLineTime) else emptyList()
+              }
               val annotated = buildAnnotatedString {
-                if (line.words.isNotEmpty()) {
-                  line.words.forEachIndexed { wordIndex, word ->
-                    val nextTime = line.words.getOrNull(wordIndex + 1)?.timeMs
+                if (displayWords.isNotEmpty()) {
+                  displayWords.forEachIndexed { wordIndex, word ->
+                    val nextTime = displayWords.getOrNull(wordIndex + 1)?.timeMs
                     val highlighted = current && positionMs >= word.timeMs &&
                       (nextTime == null || positionMs < nextTime)
                     withStyle(SpanStyle(
@@ -243,6 +247,21 @@ internal fun parseLyrics(raw: String): List<LyricLine> {
   }
   if (srt.isNotEmpty()) return srt.sortedBy { it.timeMs }
   return lines.map { it.trim() }.filter { it.isNotEmpty() }.map { LyricLine(null, it) }
+}
+
+/** Creates approximate word cues for ordinary line-timed lyrics; explicit SYLT/enhanced-LRC cues always win. */
+private fun estimateWordCues(line: LyricLine, nextLineTime: Long?): List<WordCue> {
+  val start = line.timeMs ?: return emptyList()
+  val tokens = line.text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+  if (tokens.isEmpty()) return emptyList()
+  val totalWeight = tokens.sumOf { it.length }.coerceAtLeast(1)
+  val interval = ((nextLineTime ?: (start + 3_500L)) - start).coerceAtLeast(tokens.size.toLong() * 90L)
+  var consumed = 0
+  return tokens.map { token ->
+    val cue = WordCue(start + interval * consumed / totalWeight, "$token ")
+    consumed += token.length
+    cue
+  }
 }
 
 private fun timestampMs(minutes: String, seconds: String, fraction: String): Long {
