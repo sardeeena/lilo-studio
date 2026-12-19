@@ -73,6 +73,7 @@ fun LyricsStage(
   var embeddedLyrics by remember(mediaId) { mutableStateOf(preferences.getString("embedded_$mediaId", null)) }
   var automaticLyrics by remember(mediaId) { mutableStateOf(preferences.getString("automatic_$mediaId", null)) }
   var loading by remember(mediaId) { mutableStateOf(false) }
+  var embeddedChecked by remember(mediaId) { mutableStateOf(!embeddedLyrics.isNullOrBlank() || mediaUri.isBlank()) }
   var message by remember(mediaId) { mutableStateOf<String?>(null) }
   val origin = when {
     !manualLyrics.isNullOrBlank() -> LyricsOrigin.MANUAL
@@ -123,10 +124,11 @@ fun LyricsStage(
         preferences.edit().putString("embedded_$mediaId", result).apply()
       }
     }
+    embeddedChecked = true
   }
 
-  LaunchedEffect(mediaId, title, artist, durationMs, manualLyrics, embeddedLyrics) {
-    if (manualLyrics.isNullOrBlank() && embeddedLyrics.isNullOrBlank() &&
+  LaunchedEffect(mediaId, title, artist, durationMs, manualLyrics, embeddedLyrics, embeddedChecked) {
+    if (embeddedChecked && manualLyrics.isNullOrBlank() && embeddedLyrics.isNullOrBlank() &&
       automaticLyrics.isNullOrBlank() && title != "Nothing Playing"
     ) {
       loading = true
