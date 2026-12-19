@@ -174,6 +174,7 @@ fun LyricsStage(
             itemsIndexed(displayLines) { index, line ->
               val current = timedLines.isNotEmpty() && index == activeIndex
               val nextLineTime = timedLines.getOrNull(index + 1)?.timeMs
+              val lineEndTime = nextLineTime ?: ((line.timeMs ?: positionMs) + 3_500L)
               val displayWords = line.words.ifEmpty {
                 if (line.timeMs != null) estimateWordCues(line, nextLineTime) else emptyList()
               }
@@ -182,7 +183,7 @@ fun LyricsStage(
                   displayWords.forEachIndexed { wordIndex, word ->
                     val nextTime = displayWords.getOrNull(wordIndex + 1)?.timeMs
                     val highlighted = current && positionMs >= word.timeMs &&
-                      (nextTime == null || positionMs < nextTime)
+                      positionMs < (nextTime ?: lineEndTime)
                     withStyle(SpanStyle(
                       color = if (highlighted) StudioMagenta else Color.White.copy(alpha = if (current) 1f else 0.62f),
                       fontWeight = if (highlighted) FontWeight.ExtraBold else FontWeight.Medium,
