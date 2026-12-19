@@ -30,8 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -145,8 +143,8 @@ fun LyricsStage(
     if (activeIndex >= 0 && parsed.isNotEmpty()) listState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
   }
 
-  Surface(modifier = modifier.fillMaxWidth().height(320.dp), shape = RoundedCornerShape(24.dp), color = Color(0xFF111116)) {
-    Box(modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFF211329), Color(0xFF111116), Color(0xFF09090D))))) {
+  Surface(modifier = modifier.fillMaxWidth().height(320.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
+    Box(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
       Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
           Column(modifier = Modifier.weight(1f)) {
@@ -156,7 +154,7 @@ fun LyricsStage(
               LyricsOrigin.EMBEDDED -> "MP3 EMBEDDED LYRICS"
               LyricsOrigin.AUTOMATIC -> "LRCLIB · AUTOMATIC"
               LyricsOrigin.NONE -> if (loading) "SEARCHING…" else "NO LYRICS LOADED"
-            }, color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.labelSmall)
+            }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
           }
           TextButton(onClick = { picker.launch(arrayOf("text/*", "application/octet-stream", "audio/mpeg", "audio/mp3", "application/x-subrip")) }) {
             Text("LOAD FILE / MP3", color = StudioMagenta)
@@ -165,7 +163,7 @@ fun LyricsStage(
             preferences.edit().remove("manual_$mediaId").apply()
             manualLyrics = null
             message = "Manual lyrics removed. Embedded or automatic lyrics will be used."
-          }) { Text("REMOVE", color = Color.White.copy(alpha = 0.7f)) }
+          }) { Text("REMOVE", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (parsed.isNotEmpty()) {
           val displayLines = if (timedLines.isNotEmpty()) timedLines else parsed
@@ -185,14 +183,14 @@ fun LyricsStage(
                     val highlighted = current && positionMs >= word.timeMs &&
                       positionMs < (nextTime ?: lineEndTime)
                     withStyle(SpanStyle(
-                      color = if (highlighted) StudioMagenta else Color.White.copy(alpha = if (current) 1f else 0.62f),
+                      color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = if (current) 1f else 0.72f),
                       fontWeight = if (highlighted) FontWeight.ExtraBold else FontWeight.Medium,
                     )) { append(word.text) }
                   }
                 } else append(line.text)
               }
               Text(annotated,
-                color = if (current) Color.White else Color.White.copy(alpha = if (index < activeIndex) 0.38f else 0.62f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (current) 1f else if (index < activeIndex) 0.48f else 0.72f),
                 fontSize = if (current) 20.sp else 16.sp,
                 fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
                 textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -201,7 +199,7 @@ fun LyricsStage(
           }
         } else Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
           Text(message ?: if (loading) "Finding lyrics for $title…" else "Load an .LRC, .TXT, .SRT or MP3 file",
-            color = Color.White.copy(alpha = 0.68f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         }
       }
     }
