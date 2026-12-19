@@ -12,8 +12,8 @@ android {
     applicationId = "com.lilostudio.player"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "1.0.9"
+    versionCode = 7
+    versionName = "1.0.10"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -83,7 +83,6 @@ ksp {
 }
 
 // Some unused dependencies are commented out below instead of being removed.
-// This makes it easy to add them back in the future.
 dependencies {
   implementation("androidx.work:work-runtime-ktx:2.10.5")
   // On-device YouTube/site extraction. Bundles Python + yt-dlp (~60–80 MB).
