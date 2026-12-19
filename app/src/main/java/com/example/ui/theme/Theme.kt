@@ -4,17 +4,18 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import com.example.data.preferences.ThemeMode
 
 private val LiloDarkColorScheme =
   darkColorScheme(
-    primary = WarmGold,
-    onPrimary = OnGoldDark,
-    primaryContainer = WarmGoldMuted,
-    onPrimaryContainer = WarmGoldBright,
-    secondary = StudioAmber,
-    onSecondary = OnGoldDark,
+    primary = StudioMagenta,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF3A1538),
+    onPrimaryContainer = Color(0xFFFFB8F1),
+    secondary = StudioMagenta,
+    onSecondary = Color.White,
     secondaryContainer = CharcoalElevated,
     onSecondaryContainer = TextPrimaryDark,
     tertiary = StudioTeal,
@@ -40,12 +41,12 @@ private val LiloDarkColorScheme =
 
 private val LiloLightColorScheme =
   lightColorScheme(
-    primary = BronzeGold,
+    primary = Color(0xFF9C168B),
     onPrimary = PureCardLight,
-    primaryContainer = BronzeGoldContainer,
-    onPrimaryContainer = OnGoldContainerLight,
-    secondary = WarmGold,
-    onSecondary = TextPrimaryLight,
+    primaryContainer = Color(0xFFF8D7F2),
+    onPrimaryContainer = Color(0xFF3B0834),
+    secondary = Color(0xFF9C168B),
+    onSecondary = PureCardLight,
     secondaryContainer = SoftCardElevatedLight,
     onSecondaryContainer = TextPrimaryLight,
     tertiary = StudioTeal,

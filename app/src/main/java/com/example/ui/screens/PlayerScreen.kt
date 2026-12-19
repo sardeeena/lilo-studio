@@ -89,6 +89,7 @@ fun PlayerScreen(
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
   var volume by remember(viewModel) { mutableStateOf(1f) }
   var showVideoAudioPanel by remember { mutableStateOf(false) }
+  var showLyrics by remember(uiState.currentQueueItem?.entry?.id) { mutableStateOf(true) }
   BackHandler(enabled = true) {
     if (performanceLock) performanceLock = false else onBack()
   }
@@ -187,7 +188,7 @@ fun PlayerScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock) {
-              Icon(Icons.Filled.Shuffle, contentDescription = "Toggle shuffle", tint = if (uiState.playbackState.shuffleEnabled) androidx.compose.ui.graphics.Color(0xFFD39E36) else androidx.compose.ui.graphics.Color.White)
+              Icon(Icons.Filled.Shuffle, contentDescription = "Toggle shuffle", tint = if (uiState.playbackState.shuffleEnabled) StudioMagenta else androidx.compose.ui.graphics.Color.White)
             }
             IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
               Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous video", tint = androidx.compose.ui.graphics.Color.White)
@@ -395,7 +396,7 @@ fun PlayerScreen(
             ),
         contentAlignment = Alignment.Center,
       ) {
-        if (current != null) {
+        if (current != null && showLyrics) {
           LyricsStage(
             mediaId = current.media.id,
             title = title,
@@ -429,6 +430,11 @@ fun PlayerScreen(
         },
         enabled = current != null && !performanceLock && viewModel.mediaPlayer != null,
       ) { Text("AUDIO TRACK") }
+      if (!isVideo) {
+        TextButton(onClick = { showLyrics = !showLyrics }, enabled = current != null) {
+          Text(if (showLyrics) "HIDE LYRICS" else "LYRICS")
+        }
+      }
       if (isVideo) {
         TextButton(
           onClick = {
