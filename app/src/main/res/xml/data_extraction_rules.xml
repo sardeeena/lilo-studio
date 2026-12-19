@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <!-- Keep Room library data and preferences. Android excludes cache and no-backup directories automatically. -->
-    <cloud-backup />
-    <device-transfer />
+    <!-- Preserve app data except the authenticated YouTube cookie file. -->
+    <cloud-backup>
+        <exclude domain="file" path="youtube-cookies.txt" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="youtube-cookies.txt" />
+    </device-transfer>
 </data-extraction-rules>
