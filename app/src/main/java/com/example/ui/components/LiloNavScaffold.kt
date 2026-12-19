@@ -444,7 +444,7 @@ fun LiloStudioRoot(
               uiState = uiState,
               viewModel = viewModel,
               onExpand = openPlayer,
-              onDismiss = { dismissedMiniVideoEntryId = currentQueueItem?.entry?.id },
+              onDismiss = { dismissedMiniVideoEntryId = currentQueueItem?.entry?.id; viewModel.closeVideoPlayback() },
               modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(12.dp),
             )
           }
