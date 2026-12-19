@@ -52,8 +52,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-private data class WordCue(val timeMs: Long, val text: String)
-private data class LyricLine(val timeMs: Long?, val text: String, val words: List<WordCue> = emptyList())
+internal data class WordCue(val timeMs: Long, val text: String)
+internal data class LyricLine(val timeMs: Long?, val text: String, val words: List<WordCue> = emptyList())
 private enum class LyricsOrigin { MANUAL, EMBEDDED, AUTOMATIC, NONE }
 
 @Composable
@@ -201,7 +201,7 @@ fun LyricsStage(
   }
 }
 
-private fun parseLyrics(raw: String): List<LyricLine> {
+internal fun parseLyrics(raw: String): List<LyricLine> {
   val lines = raw.removePrefix("\uFEFF").lines()
   val linePattern = Regex("^\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\](.*)$")
   val wordPattern = Regex("<(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?>")
@@ -257,11 +257,11 @@ private fun queryDisplayName(context: Context, uri: Uri): String? {
 }
 
 /** Reads ID3v2 USLT (unsynchronised text) and SYLT (synchronised text) frames. */
-private fun readEmbeddedId3Lyrics(input: InputStream): String? {
+internal fun readEmbeddedId3Lyrics(input: InputStream): String? {
   val header = ByteArray(10)
   if (!readFully(input, header) || header.copyOfRange(0, 3).toString(Charsets.ISO_8859_1) != "ID3") return null
   val major = header[3].toInt() and 0xff
-  if (major !in 2..4) return null
+  if (major !in 3..4) return null
   val tagSize = synchsafeInt(header, 6)
   if (tagSize <= 0 || tagSize > 16 * 1024 * 1024) return null
   val tag = ByteArray(tagSize)
