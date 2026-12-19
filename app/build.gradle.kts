@@ -83,6 +83,7 @@ ksp {
 }
 
 // Some unused dependencies are commented out below instead of being removed.
+// This makes it easy to add them back in the future.
 dependencies {
   implementation("androidx.work:work-runtime-ktx:2.10.5")
   // On-device YouTube/site extraction. Bundles Python + yt-dlp (~60–80 MB).
