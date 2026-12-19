@@ -229,19 +229,16 @@ fun LiloStudioRoot(
     }
   }
 
-  // Video selections open the full player immediately; audio keeps the normal mini-player flow.
+  // Open the full player for every selected track so audio users can reach lyrics and playback controls immediately.
   val playMediaNow: (Long) -> Unit = { mediaId ->
-    val isVideo = uiState.mediaItems.firstOrNull { it.id == mediaId }?.mediaType == MediaType.VIDEO
     viewModel.playMediaNow(mediaId)
-    if (isVideo) openPlayer()
+    openPlayer()
   }
 
   val playPlaylistEntryNow: (Long, List<com.example.data.local.db.PlaylistEntryEntity>, Long) -> Unit =
     { playlistId, entries, selectedEntryId ->
-      val mediaId = entries.firstOrNull { it.id == selectedEntryId }?.mediaId
-      val isVideo = uiState.mediaItems.firstOrNull { it.id == mediaId }?.mediaType == MediaType.VIDEO
       viewModel.playPlaylistEntryNow(playlistId, entries, selectedEntryId)
-      if (isVideo) openPlayer()
+      openPlayer()
     }
 
   val currentQueueItem = uiState.currentQueueItem
