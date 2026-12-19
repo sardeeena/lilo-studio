@@ -98,7 +98,7 @@ data class MainUiState(
     get() =
       playbackState.activePlaylistId?.let { activeId ->
         playlists.firstOrNull { it.playlist.id == activeId }
-      } ?: playlists.firstOrNull()
+      }
 }
 
 @OptIn(FlowPreview::class)
@@ -217,20 +217,52 @@ class MainViewModel(
         .collect { playbackController.setAutoPlayNextEnabled(it) }
     }
 
-    // Persist active queue identity and real ExoPlayer position for resume.
-    // Distinct snapshots prevent redundant Room writes.
+    // Count a playback once when a queue entry starts. Pausing/resuming the same
+    // entry does not inflate the count; replaying after completion does.
     viewModelScope.launch {
-      playbackController.session
-        .map { snapshot ->
-          val entryId = snapshot.currentEntry?.entry?.id
-          if (entryId == null) null else entryId to snapshot.positionMs
+      var lastCountedEntryId: Long? = null
+      playbackController.session.collect { snapshot ->
+        val current = snapshot.currentEntry
+        if (snapshot.status == PlaybackStatus.PLAYING && current != null &&
+          current.entry.id != lastCountedEntryId
+        ) {
+          libraryRepository.recordPlayback(
+            mediaId = current.media.id,
+            positionMs = snapshot.positionMs,
+            incrementPlayCount = true,
+          )
+          lastCountedEntryId = current.entry.id
         }
-        .distinctUntilChanged()
-        .sample(3_000L)
-        .collect { position ->
-          if (position != null) {
-            playbackRepository.savePlaybackPosition(position.first, position.second)
+        if (snapshot.status == PlaybackStatus.ENDED) {
+          current?.let {
+            libraryRepository.recordPlayback(it.media.id, 0L, incrementPlayCount = false)
           }
+          lastCountedEntryId = null
+        }
+      }
+    }
+
+    // Save real playback position to both the queue state and history. The
+    // Resume Playback preference controls whether a position is retained.
+    viewModelScope.launch {
+      combine(playbackController.session, preferencesRepository.userPreferences) { snapshot, prefs ->
+        snapshot to prefs.resumePlayback
+      }
+        .sample(3_000L)
+        .collect { (snapshot, resumeEnabled) ->
+          val current = snapshot.currentEntry ?: return@collect
+          if (snapshot.status !in setOf(PlaybackStatus.PLAYING, PlaybackStatus.PAUSED, PlaybackStatus.ENDED)) {
+            return@collect
+          }
+          val position = if (resumeEnabled && snapshot.status != PlaybackStatus.ENDED) {
+            snapshot.positionMs.coerceAtLeast(0L)
+          } else 0L
+          playbackRepository.savePlaybackPosition(current.entry.id, position)
+          libraryRepository.recordPlayback(
+            mediaId = current.media.id,
+            positionMs = position,
+            incrementPlayCount = false,
+          )
         }
     }
   }
@@ -536,7 +568,12 @@ class MainViewModel(
   // --- M3 Separate Playback Queue Operations ---
 
   /** Play a library item immediately; keep the existing queue but make this item current. */
-  fun playMediaNow(mediaId: Long) {
+  fun playMediaNow(mediaId: Long) = startMediaNow(mediaId, resume = false)
+
+  /** Resume from the last saved position when the user has enabled Resume Playback. */
+  fun resumeMedia(mediaId: Long) = startMediaNow(mediaId, resume = true)
+
+  private fun startMediaNow(mediaId: Long, resume: Boolean) {
     viewModelScope.launch {
       playbackSelectionMutex.withLock {
         val media = libraryRepository.getById(mediaId) ?: return@withLock
@@ -544,6 +581,8 @@ class MainViewModel(
           statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
           return@withLock
         }
+        val resumeEnabled = preferencesRepository.userPreferences.first().resumePlayback
+        val resumePosition = if (resume && resumeEnabled) libraryRepository.playbackPosition(mediaId) else 0L
         val existing = uiState.value.queue.firstOrNull { it.media.id == mediaId }
         val entryId =
           existing?.entry?.id ?: run {
@@ -552,16 +591,16 @@ class MainViewModel(
             uiState.first { state -> state.queue.any { it.entry.id == insertedId } }
             insertedId
           }
-        startQueueEntryNow(entryId)
-        statusMessageState.value = "Playing selected media"
+        startQueueEntryNow(entryId, resumePosition)
+        statusMessageState.value = if (resumePosition > 0L) "Resuming playback" else "Playing selected media"
       }
     }
   }
 
-  private suspend fun startQueueEntryNow(entryId: Long) {
+  private suspend fun startQueueEntryNow(entryId: Long, positionMs: Long = 0L) {
     requestedPlaybackEntryId.value = entryId
     try {
-      playbackRepository.setCurrentQueueEntry(entryId)
+      playbackRepository.setCurrentQueueEntry(entryId, positionMs)
 
       // Wait on the source-of-truth Room flows, not uiState. uiState also
       // depends on the playback controller session, while the controller
@@ -579,6 +618,7 @@ class MainViewModel(
         positionMs = state.currentPosition,
       )
       playbackController.playEntry(entryId)
+      if (positionMs > 0L) playbackController.seekTo(positionMs)
     } finally {
       requestedPlaybackEntryId.value = null
     }
