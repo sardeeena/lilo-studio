@@ -331,6 +331,7 @@ fun LiloStudioRoot(
                 onOpenPlaylist = openPlaylist,
                 onOpenQueue = openQueue,
                 playMediaNow = playMediaNow,
+                resumeMedia = viewModel::resumeMedia,
                 playPlaylistEntryNow = playPlaylistEntryNow,
                 onRequestNotificationPermission = onRequestNotificationPermission,
               )
@@ -434,6 +435,7 @@ fun LiloStudioRoot(
             onOpenPlaylist = openPlaylist,
             onOpenQueue = openQueue,
             playMediaNow = playMediaNow,
+            resumeMedia = viewModel::resumeMedia,
             playPlaylistEntryNow = playPlaylistEntryNow,
             onRequestNotificationPermission = onRequestNotificationPermission,
           )
@@ -486,6 +488,7 @@ private fun LiloNavHost(
   onOpenPlaylist: (Long) -> Unit,
   onOpenQueue: () -> Unit,
   playMediaNow: (Long) -> Unit,
+  resumeMedia: (Long) -> Unit,
   playPlaylistEntryNow: (Long, List<com.example.data.local.db.PlaylistEntryEntity>, Long) -> Unit,
   onRequestNotificationPermission: () -> Unit,
 ) {
@@ -503,6 +506,7 @@ private fun LiloNavHost(
         onAppendMediaToPlaylist = viewModel::appendMediaToPlaylist,
         onAddToQueue = viewModel::appendMediaToQueue,
         onPlayMediaNow = playMediaNow,
+        onResumeMedia = resumeMedia,
         onPlayNext = viewModel::playNextMedia,
         onAddPlaylistToQueue = viewModel::appendPlaylistToQueue,
         onLoadThumbnail = viewModel::loadThumbnail,
@@ -621,7 +625,7 @@ private fun LiloNavHost(
       )
     }
     composable(MainDestination.HISTORY.route) {
-      HistoryScreen(history = uiState.history, onPlayMediaNow = playMediaNow)
+      HistoryScreen(history = uiState.history, onPlayMediaNow = resumeMedia)
     }
     composable(MainDestination.FAVORITES.route) {
       FavoritesScreen(
