@@ -859,7 +859,15 @@ class MainViewModel(
   }
 
   fun setResumePlayback(enabled: Boolean) {
-    viewModelScope.launch { preferencesRepository.setResumePlayback(enabled) }
+    viewModelScope.launch {
+      preferencesRepository.setResumePlayback(enabled)
+      if (!enabled) {
+        libraryRepository.clearResumePositions()
+        uiState.value.currentQueueItem?.entry?.id?.let { entryId ->
+          playbackRepository.savePlaybackPosition(entryId, 0L)
+        }
+      }
+    }
   }
 
   fun setRepeatPreference(mode: RepeatMode) {
