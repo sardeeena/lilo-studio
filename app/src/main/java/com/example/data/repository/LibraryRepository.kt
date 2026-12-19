@@ -158,7 +158,7 @@ class LibraryRepository(
         mediaId = mediaId,
         lastPlayedAt = now,
         lastPosition = positionMs.coerceAtLeast(0L),
-        playCount = (previous?.playCount ?: 0) + if (incrementPlayCount) 1 else 0,
+        playCount = maxOf(1, (previous?.playCount ?: 0) + if (incrementPlayCount) 1 else 0),
       )
     )
   }
