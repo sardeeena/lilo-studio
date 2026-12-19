@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -269,40 +271,93 @@ fun PlayerScreen(
     Column(
       modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()),
     ) {
-    if (!videoFullscreen) Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      if (!performanceLock) {
-        if (isVideo) {
-          IconButton(onClick = onBack) {
-            Icon(Icons.Filled.ArrowBack, contentDescription = "Minimize video")
+    if (!videoFullscreen) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          if (!performanceLock) {
+            IconButton(onClick = onBack) {
+              Icon(Icons.Filled.ArrowBack, contentDescription = if (isVideo) "Minimize video" else "Back")
+            }
+          } else {
+            Spacer(Modifier.size(48.dp))
           }
-        } else {
-          IconButton(onClick = onBack) {
-            Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-          }
+          Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+          Spacer(Modifier.size(48.dp))
         }
-      } else {
-        Spacer(Modifier.size(48.dp))
-      }
-      Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { performanceLock = !performanceLock }) {
-          Icon(if (performanceLock) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (performanceLock) "Unlock stage controls" else "Lock stage controls")
-        }
-        if (isVideo) {
-          IconButton(onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT }) {
-            Icon(Icons.Filled.AspectRatio, contentDescription = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "Fill video" else "Fit video")
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          FilledTonalButton(
+            onClick = { performanceLock = !performanceLock },
+            colors = ButtonDefaults.filledTonalButtonColors(
+              containerColor = MaterialTheme.colorScheme.primaryContainer,
+              contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+          ) {
+            Icon(if (performanceLock) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(if (performanceLock) "UNLOCK" else "LOCK", style = MaterialTheme.typography.labelSmall)
           }
-          IconButton(onClick = { videoFullscreen = !videoFullscreen }) {
-            Icon(if (videoFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, contentDescription = if (videoFullscreen) "Exit fullscreen" else "Fullscreen")
+          if (!isVideo) {
+            FilledTonalButton(
+              onClick = { showLyrics = !showLyrics },
+              enabled = current != null,
+              colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              ),
+            ) {
+              Icon(Icons.Filled.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (showLyrics) "HIDE LYRICS" else "LYRICS", style = MaterialTheme.typography.labelSmall)
+            }
           }
-        }
-        if (!performanceLock && !videoFullscreen) {
-          IconButton(onClick = onOpenQueue) {
-            Icon(Icons.Filled.QueueMusic, contentDescription = "Open queue")
+          if (isVideo) {
+            FilledTonalButton(
+              onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT },
+              colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              ),
+            ) {
+              Icon(Icons.Filled.AspectRatio, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "FILL" else "FIT", style = MaterialTheme.typography.labelSmall)
+            }
+            FilledTonalButton(
+              onClick = { videoFullscreen = !videoFullscreen },
+              colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              ),
+            ) {
+              Icon(if (videoFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (videoFullscreen) "EXIT" else "FULL", style = MaterialTheme.typography.labelSmall)
+            }
+          }
+          FilledTonalButton(
+            onClick = onOpenQueue,
+            enabled = !performanceLock,
+            colors = ButtonDefaults.filledTonalButtonColors(
+              containerColor = MaterialTheme.colorScheme.primaryContainer,
+              contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+              disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+          ) {
+            Icon(Icons.Filled.QueueMusic, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("QUEUE", style = MaterialTheme.typography.labelSmall)
           }
         }
       }
@@ -430,11 +485,6 @@ fun PlayerScreen(
         },
         enabled = current != null && !performanceLock && viewModel.mediaPlayer != null,
       ) { Text("AUDIO TRACK") }
-      if (!isVideo) {
-        TextButton(onClick = { showLyrics = !showLyrics }, enabled = current != null) {
-          Text(if (showLyrics) "HIDE LYRICS" else "LYRICS")
-        }
-      }
       if (isVideo) {
         TextButton(
           onClick = {
