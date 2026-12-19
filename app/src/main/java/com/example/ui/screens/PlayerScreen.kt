@@ -402,6 +402,7 @@ fun PlayerScreen(
             artist = artist,
             durationMs = duration,
             positionMs = position,
+            mediaUri = current.media.contentUri,
             modifier = Modifier.fillMaxSize(),
           )
         } else {
