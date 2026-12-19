@@ -251,7 +251,7 @@ internal fun parseLyrics(raw: String): List<LyricLine> {
 }
 
 /** Creates approximate word cues for ordinary line-timed lyrics; explicit SYLT/enhanced-LRC cues always win. */
-private fun estimateWordCues(line: LyricLine, nextLineTime: Long?): List<WordCue> {
+internal fun estimateWordCues(line: LyricLine, nextLineTime: Long?): List<WordCue> {
   val start = line.timeMs ?: return emptyList()
   val tokens = line.text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
   if (tokens.isEmpty()) return emptyList()
