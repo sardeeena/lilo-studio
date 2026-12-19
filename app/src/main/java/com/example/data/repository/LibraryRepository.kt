@@ -23,6 +23,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.room.withTransaction
 
 class LibraryRepository(
@@ -46,6 +48,8 @@ class LibraryRepository(
   val recentlyPlayed: Flow<List<HistoryWithMedia>> = historyDao.observeRecentlyPlayed()
 
   val scanProgress: StateFlow<ScanProgress>? = scanner?.scanProgress
+
+  private val historyMutex = Mutex()
 
   fun observeMedia(filter: LibraryMediaFilter): Flow<List<MediaItemEntity>> =
     when (filter) {
