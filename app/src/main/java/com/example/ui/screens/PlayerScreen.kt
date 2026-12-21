@@ -92,6 +92,7 @@ fun PlayerScreen(
   var volume by remember(viewModel) { mutableStateOf(1f) }
   var showVideoAudioPanel by remember { mutableStateOf(false) }
   var showLyrics by remember(uiState.currentQueueItem?.entry?.id) { mutableStateOf(true) }
+  var requestLyricsImport by remember(uiState.currentQueueItem?.entry?.id) { mutableStateOf(false) }
   BackHandler(enabled = true) {
     if (performanceLock) performanceLock = false else onBack()
   }
@@ -320,6 +321,21 @@ fun PlayerScreen(
               Spacer(Modifier.width(4.dp))
               Text(if (showLyrics) "HIDE LYRICS" else "LYRICS", style = MaterialTheme.typography.labelSmall)
             }
+            FilledTonalButton(
+              onClick = {
+                showLyrics = true
+                requestLyricsImport = true
+              },
+              enabled = current != null && !performanceLock,
+              colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+              ),
+            ) {
+              Icon(Icons.Filled.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text("IMPORT LYRICS", style = MaterialTheme.typography.labelSmall)
+            }
           }
           if (isVideo) {
             FilledTonalButton(
@@ -459,6 +475,8 @@ fun PlayerScreen(
             durationMs = duration,
             positionMs = position,
             mediaUri = current.media.contentUri,
+            requestImport = requestLyricsImport,
+            onImportRequestHandled = { requestLyricsImport = false },
             modifier = Modifier.fillMaxSize(),
           )
         } else {
@@ -596,49 +614,67 @@ fun PlayerScreen(
           }
         }
       } else {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock) {
-          Icon(
-            Icons.Filled.Shuffle,
-            contentDescription = "Toggle shuffle",
-            tint = if (uiState.playbackState.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
-          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(34.dp))
-        }
-        Surface(
-          shape = RoundedCornerShape(50),
-          color = MaterialTheme.colorScheme.primary,
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          IconButton(
-            onClick = viewModel::togglePlayback,
-            enabled = current != null,
-            modifier = Modifier.size(64.dp),
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
           ) {
-            Icon(
-              if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-              contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-              tint = MaterialTheme.colorScheme.onPrimary,
-              modifier = Modifier.size(34.dp),
-            )
+            FilledTonalButton(
+              onClick = viewModel::toggleQueueShuffle,
+              enabled = current != null && !performanceLock,
+            ) {
+              Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (uiState.playbackState.shuffleEnabled) "SHUFFLE ON" else "SHUFFLE OFF", style = MaterialTheme.typography.labelSmall)
+            }
+            FilledTonalButton(
+              onClick = viewModel::cycleQueueRepeatMode,
+              enabled = current != null && !performanceLock,
+            ) {
+              Icon(Icons.Filled.Repeat, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(
+                when (uiState.playbackState.repeatMode) {
+                  RepeatMode.OFF -> "REPEAT OFF"
+                  RepeatMode.ONE -> "REPEAT ONE"
+                  RepeatMode.ALL -> "REPEAT ALL"
+                },
+                style = MaterialTheme.typography.labelSmall,
+              )
+            }
+          }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            FilledTonalButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
+              Icon(Icons.Filled.SkipPrevious, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(Modifier.width(3.dp))
+              Text("PREVIOUS", style = MaterialTheme.typography.labelSmall)
+            }
+            FilledTonalButton(
+              onClick = viewModel::togglePlayback,
+              enabled = current != null,
+              colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+            ) {
+              Icon(if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(Modifier.width(3.dp))
+              Text(if (uiState.isPlaying) "PAUSE" else "PLAY", style = MaterialTheme.typography.labelSmall)
+            }
+            FilledTonalButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
+              Text("NEXT", style = MaterialTheme.typography.labelSmall)
+              Spacer(Modifier.width(3.dp))
+              Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
           }
         }
-        IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
-          Icon(Icons.Filled.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
-        }
-        IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock) {
-          Icon(
-            Icons.Filled.Repeat,
-            contentDescription = "Cycle repeat mode",
-            tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
       }
       Spacer(Modifier.height(12.dp))
       Text(
