@@ -372,7 +372,7 @@ fun PlayerScreen(
             Icon(
               if (performanceLock) Icons.Filled.Lock else Icons.Filled.LockOpen,
               contentDescription = if (performanceLock) "Unlock player controls" else "Lock player controls",
-              tint = if (performanceLock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+              tint = if (isVideo) MaterialTheme.colorScheme.onSurface else Color.White,
             )
           }
           if (!isVideo) {
@@ -550,18 +550,10 @@ fun PlayerScreen(
       Box(
         modifier =
           Modifier.fillMaxWidth()
-            .weight(1f)
+            .height(420.dp)
             .padding(horizontal = 28.dp, vertical = 24.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(
-              Brush.linearGradient(
-                listOf(
-                  MaterialTheme.colorScheme.primaryContainer,
-                  MaterialTheme.colorScheme.surfaceContainerHighest,
-                  MaterialTheme.colorScheme.surface,
-                )
-              )
-            ),
+            .background(Color.Transparent),
         contentAlignment = Alignment.Center,
       ) {
         if (current != null && showLyrics) {
@@ -666,10 +658,10 @@ fun PlayerScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock) {
-            Icon(Icons.Filled.Shuffle, contentDescription = "Toggle shuffle", tint = if (uiState.playbackState.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Filled.Shuffle, contentDescription = "Toggle shuffle", tint = Color.White)
           }
           IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock) {
-            Icon(Icons.Filled.Repeat, contentDescription = "Cycle repeat mode", tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Filled.Repeat, contentDescription = "Cycle repeat mode", tint = Color.White)
           }
         }
       } else {
