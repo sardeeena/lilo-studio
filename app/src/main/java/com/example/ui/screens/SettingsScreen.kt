@@ -13,10 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -26,11 +31,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.example.data.local.db.MediaItemEntity
+import com.example.ui.components.readEmbeddedId3Lyrics
 import com.example.data.local.db.LiloDatabase
 import com.example.data.local.db.RepeatMode
 import com.example.data.preferences.ThemeMode
@@ -52,8 +71,72 @@ fun SettingsScreen(
   onBackgroundAudioChange: (Boolean) -> Unit,
   onRememberBrightnessChange: (Boolean) -> Unit,
   onComplimentNotificationsChange: (Boolean) -> Unit,
+  audioTracks: List<MediaItemEntity>,
+  onOpenSongLibrary: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  var showLyricsSongPicker by remember { mutableStateOf(false) }
+  var pendingLyricsSongId by remember { mutableStateOf<Long?>(null) }
+  var lyricsImportMessage by remember { mutableStateOf("") }
+  val context = androidx.compose.ui.platform.LocalContext.current
+  val scope = rememberCoroutineScope()
+  val lyricsFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val songId = pendingLyricsSongId
+    if (uri != null && songId != null) {
+      scope.launch {
+        val imported = withContext(Dispatchers.IO) {
+          runCatching {
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val displayName = context.contentResolver.query(
+              uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else "" }.orEmpty()
+            val isMp3 = mime.startsWith("audio/") || mime.contains("mpeg") ||
+              displayName.endsWith(".mp3", ignoreCase = true) || displayName.endsWith(".mpga", ignoreCase = true)
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+              if (isMp3) readEmbeddedId3Lyrics(stream)
+              else stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
+          }.getOrNull()
+        }
+        if (!imported.isNullOrBlank()) {
+          context.getSharedPreferences("lilo_lyrics", Context.MODE_PRIVATE)
+            .edit().putString("manual_$songId", imported).apply()
+          lyricsImportMessage = "Lyrics saved for the selected song."
+        } else {
+          lyricsImportMessage = "No readable lyrics were found in that file."
+        }
+        pendingLyricsSongId = null
+      }
+    }
+  }
+
+  if (showLyricsSongPicker) {
+    AlertDialog(
+      onDismissRequest = { showLyricsSongPicker = false },
+      title = { Text("Choose a song") },
+      text = {
+        Column(
+          modifier = Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          audioTracks.forEach { track ->
+            TextButton(
+              onClick = {
+                pendingLyricsSongId = track.id
+                showLyricsSongPicker = false
+                lyricsFilePicker.launch(arrayOf("text/*", "application/x-subrip", "audio/mpeg", "audio/mp3", "application/octet-stream"))
+              },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(track.trackTitle?.takeIf { it.isNotBlank() } ?: track.displayName, modifier = Modifier.fillMaxWidth())
+            }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { showLyricsSongPicker = false }) { Text("CANCEL") } },
+    )
+  }
+
   Column(modifier = modifier.fillMaxSize().testTag("screen_settings")) {
     LiloStudioTopHeader(
       title = "Settings",
@@ -61,7 +144,7 @@ fun SettingsScreen(
     )
 
     LazyColumn(
-      modifier = Modifier.fillMaxSize(),
+      modifier = Modifier.fillMaxSize().testTag("settings_list"),
       contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -92,6 +175,36 @@ fun SettingsScreen(
                   ),
               )
             }
+          }
+        }
+      }
+
+      item {
+        SettingsCard(title = "Music & Lyrics Import") {
+          Text(
+            "Import audio into your library, or attach a lyrics file to an individual song. Lyrics you attach are saved locally for that song and reused whenever it plays.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(modifier = Modifier.height(12.dp))
+          Button(onClick = onOpenSongLibrary, modifier = Modifier.fillMaxWidth()) {
+            Text("IMPORT SONGS INTO LIBRARY")
+          }
+          Spacer(modifier = Modifier.height(8.dp))
+          Button(onClick = { showLyricsSongPicker = true }, modifier = Modifier.fillMaxWidth(), enabled = audioTracks.isNotEmpty()) {
+            Text("IMPORT LYRICS FOR A SONG")
+          }
+          Text(
+            "Supported lyric files: .LRC, .TXT, .SRT and MP3 files with embedded ID3 lyrics. Automatic online lookup is also available from the player.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+          )
+          if (audioTracks.isEmpty()) {
+            Text("Add songs to your Library first to assign lyrics to a specific track.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+          }
+          if (lyricsImportMessage.isNotBlank()) {
+            Text(lyricsImportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
           }
         }
       }
