@@ -91,7 +91,7 @@ class MainNavigationUiTest {
 
     composeRule.onNodeWithTag("settings_theme_light").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("settings_speed_1.5x").performClick()
+    composeRule.onNodeWithTag("settings_speed_1.5x").performScrollTo().performClick()
     composeRule.waitForIdle()
 
     composeRule.onNodeWithTag("nav_tab_home").performClick()
