@@ -655,6 +655,8 @@ private fun LiloNavHost(
           viewModel.setComplimentNotificationsEnabled(enabled)
           if (enabled) onRequestNotificationPermission()
         },
+        audioTracks = uiState.mediaItems.filter { it.mediaType == MediaType.AUDIO },
+        onOpenSongLibrary = { onNavigate(MainDestination.LIBRARY) },
       )
     }
   }
