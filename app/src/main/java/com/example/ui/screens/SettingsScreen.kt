@@ -123,7 +123,7 @@ fun SettingsScreen(
               },
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Text(track.title, modifier = Modifier.fillMaxWidth())
+              Text(track.trackTitle?.takeIf { it.isNotBlank() } ?: track.displayName, modifier = Modifier.fillMaxWidth())
             }
           }
         }
