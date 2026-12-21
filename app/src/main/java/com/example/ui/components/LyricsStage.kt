@@ -98,7 +98,7 @@ fun LyricsStage(
   val listState = rememberLazyListState()
   var readingMode by remember(mediaId) { mutableStateOf(false) }
   var autoScroll by remember(mediaId) { mutableStateOf(false) }
-  var scrollSpeed by remember { mutableStateOf(preferences.getFloat("reading_speed", 2.0f).coerceIn(0.5f, 8f)) }
+  var scrollSpeed by remember { mutableStateOf(preferences.getFloat("reading_speed", 0.6f).coerceIn(0.1f, 3f)) }
   var fontSizeSp by remember { mutableStateOf(preferences.getInt("reading_font_size", 20).coerceIn(12, 40)) }
 
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -228,7 +228,7 @@ fun LyricsStage(
               Slider(value = scrollSpeed, onValueChange = {
                 scrollSpeed = it
                 preferences.edit().putFloat("reading_speed", it).apply()
-              }, valueRange = 0.5f..8f)
+              }, valueRange = 0.1f..3f)
               Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("FONT SIZE  ${fontSizeSp}sp", color = Color.White, style = MaterialTheme.typography.labelSmall)
                 TextButton(onClick = {
