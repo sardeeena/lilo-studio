@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -155,40 +156,42 @@ fun LyricsStage(
     if (activeIndex >= 0 && parsed.isNotEmpty()) listState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
   }
 
-  Surface(modifier = modifier.fillMaxWidth().height(320.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
-    Box(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+  Surface(modifier = modifier.fillMaxSize(), shape = RoundedCornerShape(24.dp), color = Color.Black.copy(alpha = 0.48f), contentColor = Color.White) {
+    Box(modifier = Modifier.background(Color.Black.copy(alpha = 0.30f))) {
       Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
           Column(modifier = Modifier.weight(1f)) {
-            Text("LYRICS", color = StudioMagenta, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text("LYRICS", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Text(when (origin) {
               LyricsOrigin.MANUAL -> "YOUR LYRICS"
               LyricsOrigin.EMBEDDED -> "MP3 EMBEDDED LYRICS"
               LyricsOrigin.AUTOMATIC -> "LRCLIB · AUTOMATIC"
               LyricsOrigin.NONE -> if (loading) "SEARCHING…" else "NO LYRICS LOADED"
-            }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            }, color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.labelSmall)
           }
-          Column(horizontalAlignment = Alignment.End) {
-            TextButton(onClick = { picker.launch(arrayOf("*/*")) }) {
-              Text("IMPORT LYRICS FILE", color = StudioMagenta)
-            }
-            TextButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/mp3", "application/octet-stream")) }) {
-              Text("IMPORT MP3 LYRICS", color = StudioMagenta)
-            }
-            TextButton(onClick = { forceOnlineSearch = true }, enabled = !loading) {
-              Text(if (loading) "SEARCHING…" else "SEARCH ONLINE", color = StudioMagenta)
+          if (parsed.isEmpty()) {
+            Column(horizontalAlignment = Alignment.End) {
+              TextButton(onClick = { picker.launch(arrayOf("*/*")) }) {
+                Text("IMPORT LYRICS FILE", color = Color.White)
+              }
+              TextButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/mp3", "application/octet-stream")) }) {
+                Text("IMPORT MP3 LYRICS", color = Color.White)
+              }
+              TextButton(onClick = { forceOnlineSearch = true }, enabled = !loading) {
+                Text(if (loading) "SEARCHING…" else "SEARCH ONLINE", color = Color.White)
+              }
             }
           }
           if (!manualLyrics.isNullOrBlank()) TextButton(onClick = {
             preferences.edit().remove("manual_$mediaId").apply()
             manualLyrics = null
-            message = "Manual lyrics removed. Embedded or automatic lyrics will be used."
-          }) { Text("REMOVE", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            message = null
+          }) { Text("REMOVE", color = Color.White) }
         }
         if (message != null) {
           Text(
             message.orEmpty(),
-            color = MaterialTheme.colorScheme.primary,
+            color = Color.White,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
           )
@@ -211,14 +214,14 @@ fun LyricsStage(
                     val highlighted = current && positionMs >= word.timeMs &&
                       positionMs < (nextTime ?: lineEndTime)
                     withStyle(SpanStyle(
-                      color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = if (current) 1f else 0.72f),
+                      color = if (highlighted) Color.White else Color.White.copy(alpha = if (current) 1f else 0.72f),
                       fontWeight = if (highlighted) FontWeight.ExtraBold else FontWeight.Medium,
                     )) { append(word.text) }
                   }
                 } else append(line.text)
               }
               Text(annotated,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (current) 1f else if (index < activeIndex) 0.48f else 0.72f),
+                color = Color.White.copy(alpha = if (current) 1f else if (index < activeIndex) 0.62f else 0.82f),
                 fontSize = if (current) 20.sp else 16.sp,
                 fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
                 textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -227,7 +230,7 @@ fun LyricsStage(
           }
         } else Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
           Text(message ?: if (loading) "Finding lyrics for $title…" else "Load an .LRC, .TXT, .SRT or MP3 file",
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+            color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         }
       }
     }
