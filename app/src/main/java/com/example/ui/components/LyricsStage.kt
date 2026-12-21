@@ -71,6 +71,7 @@ fun LyricsStage(
   var embeddedLyrics by remember(mediaId) { mutableStateOf(preferences.getString("embedded_$mediaId", null)) }
   var automaticLyrics by remember(mediaId) { mutableStateOf(preferences.getString("automatic_$mediaId", null)) }
   var loading by remember(mediaId) { mutableStateOf(false) }
+  var forceOnlineSearch by remember(mediaId) { mutableStateOf(false) }
   var embeddedChecked by remember(mediaId) { mutableStateOf(!embeddedLyrics.isNullOrBlank() || mediaUri.isBlank()) }
   var message by remember(mediaId) { mutableStateOf<String?>(null) }
   val origin = when {
@@ -126,8 +127,8 @@ fun LyricsStage(
   }
 
   LaunchedEffect(mediaId, title, artist, durationMs, manualLyrics, embeddedLyrics, embeddedChecked) {
-    if (embeddedChecked && manualLyrics.isNullOrBlank() && embeddedLyrics.isNullOrBlank() &&
-      automaticLyrics.isNullOrBlank() && title != "Nothing Playing"
+    if (embeddedChecked && (forceOnlineSearch || (manualLyrics.isNullOrBlank() && embeddedLyrics.isNullOrBlank() &&
+      automaticLyrics.isNullOrBlank())) && title != "Nothing Playing"
     ) {
       loading = true
       message = null
@@ -136,6 +137,7 @@ fun LyricsStage(
       if (!result.isNullOrBlank()) preferences.edit().putString("automatic_$mediaId", result).apply()
       else message = "No lyrics found. Load a lyrics file or an MP3 containing embedded lyrics."
       loading = false
+      forceOnlineSearch = false
     }
   }
 
@@ -156,8 +158,16 @@ fun LyricsStage(
               LyricsOrigin.NONE -> if (loading) "SEARCHING…" else "NO LYRICS LOADED"
             }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
           }
-          TextButton(onClick = { picker.launch(arrayOf("text/*", "application/octet-stream", "audio/mpeg", "audio/mp3", "application/x-subrip")) }) {
-            Text("LOAD FILE / MP3", color = StudioMagenta)
+          Column(horizontalAlignment = Alignment.End) {
+            TextButton(onClick = { picker.launch(arrayOf("text/*", "application/x-subrip", "application/octet-stream")) }) {
+              Text("IMPORT LYRICS FILE", color = StudioMagenta)
+            }
+            TextButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/mp3", "application/octet-stream")) }) {
+              Text("IMPORT MP3 LYRICS", color = StudioMagenta)
+            }
+            TextButton(onClick = { forceOnlineSearch = true }, enabled = !loading) {
+              Text(if (loading) "SEARCHING…" else "SEARCH ONLINE", color = StudioMagenta)
+            }
           }
           if (!manualLyrics.isNullOrBlank()) TextButton(onClick = {
             preferences.edit().remove("manual_$mediaId").apply()
