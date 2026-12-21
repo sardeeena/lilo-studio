@@ -62,6 +62,8 @@ fun LyricsStage(
   durationMs: Long,
   positionMs: Long,
   mediaUri: String,
+  requestImport: Boolean = false,
+  onImportRequestHandled: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -91,24 +93,34 @@ fun LyricsStage(
 
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
     if (uri != null) scope.launch {
-      val imported = withContext(Dispatchers.IO) {
+      val result = withContext(Dispatchers.IO) {
         runCatching {
           val mime = context.contentResolver.getType(uri).orEmpty()
           val name = queryDisplayName(context, uri).orEmpty()
           context.contentResolver.openInputStream(uri)?.use { stream ->
-            if (mime.contains("audio") || name.endsWith(".mp3", true) || name.endsWith(".mpga", true)) {
-              readEmbeddedId3Lyrics(stream)
-            } else {
-              stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            }
+            if (mime.startsWith("audio/") || mime.contains("mpeg") ||
+              name.endsWith(".mp3", true) || name.endsWith(".mpga", true)
+            ) readEmbeddedId3Lyrics(stream)
+            else stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
           }
-        }.getOrNull()
+        }
       }
+      val imported = result.getOrNull()
       if (!imported.isNullOrBlank()) {
         manualLyrics = imported
         preferences.edit().putString("manual_$mediaId", imported).apply()
-        message = "Lyrics imported and saved for this track."
-      } else message = "No readable lyrics found in that file."
+        message = "Saved lyrics for $title."
+      } else {
+        message = result.exceptionOrNull()?.let { "Could not read lyrics: ${it.localizedMessage ?: "file error"}" }
+          ?: "No lyrics found in the selected file. Choose an LRC, TXT or SRT file, or an MP3 with embedded lyrics."
+      }
+    }
+  }
+
+  LaunchedEffect(requestImport) {
+    if (requestImport) {
+      picker.launch(arrayOf("*/*"))
+      onImportRequestHandled()
     }
   }
 
@@ -161,11 +173,8 @@ fun LyricsStage(
             }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
           }
           Column(horizontalAlignment = Alignment.End) {
-            TextButton(onClick = { picker.launch(arrayOf("text/*", "application/x-subrip", "application/octet-stream")) }) {
-              Text("IMPORT LYRICS FILE", color = StudioMagenta)
-            }
-            TextButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/mp3", "application/octet-stream")) }) {
-              Text("IMPORT MP3 LYRICS", color = StudioMagenta)
+            TextButton(onClick = { picker.launch(arrayOf("*/*")) }) {
+              Text("IMPORT FOR THIS SONG", color = StudioMagenta, fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = { forceOnlineSearch = true }, enabled = !loading) {
               Text(if (loading) "SEARCHING…" else "SEARCH ONLINE", color = StudioMagenta)
@@ -176,6 +185,15 @@ fun LyricsStage(
             manualLyrics = null
             message = "Manual lyrics removed. Embedded or automatic lyrics will be used."
           }) { Text("REMOVE", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        message?.let { status ->
+          Text(
+            status,
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            textAlign = TextAlign.End,
+          )
         }
         if (parsed.isNotEmpty()) {
           val displayLines = if (timedLines.isNotEmpty()) timedLines else parsed
