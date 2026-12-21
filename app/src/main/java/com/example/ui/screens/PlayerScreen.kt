@@ -149,7 +149,7 @@ fun PlayerScreen(
             .edit().putString("manual_$mediaId", imported).apply()
           lyricsRefreshKey += 1
           lyricsImportFailed = false
-          lyricsImportMessage = "Lyrics imported and saved for $title."
+          lyricsImportMessage = "Lyrics imported and saved for the current song."
         } else {
           lyricsImportFailed = true
           lyricsImportMessage = result.second
