@@ -41,7 +41,7 @@ class MainNavigationUiTest {
       MainViewModel.factory(app.container),
     )[MainViewModel::class.java]
     composeRule.onNodeWithTag("screen_home").assertIsDisplayed()
-    composeRule.onNodeWithTag("app_background_image").assertIsDisplayed()
+    composeRule.onNodeWithTag("app_background_surface").assertIsDisplayed()
     composeRule.onNodeWithTag("app_logo").assertIsDisplayed()
     composeRule.onNodeWithText("Lilo Studio").assertIsDisplayed()
 

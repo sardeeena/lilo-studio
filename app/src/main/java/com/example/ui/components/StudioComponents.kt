@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.SkipNext
@@ -40,12 +41,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.example.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.local.db.MediaType
 import com.example.data.local.db.QueueEntryWithMedia
 import com.example.ui.theme.StudioMagenta
@@ -67,32 +67,33 @@ fun LiloStudioTopHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.weight(1f),
       ) {
-        Image(
-          painter = painterResource(id = R.drawable.lilo_background),
-          contentScale = ContentScale.Crop,
-          contentDescription = stringResource(R.string.cd_app_logo),
-          modifier =
-            Modifier.size(40.dp)
-              .clip(RoundedCornerShape(10.dp))
-              .border(
-                width = 1.dp,
-                color = StudioMagenta.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(10.dp),
-              )
-              .testTag("app_logo"),
-        )
+        Surface(
+          modifier = Modifier.size(40.dp).testTag("app_logo"),
+          shape = RoundedCornerShape(10.dp),
+          color = MaterialTheme.colorScheme.primaryContainer,
+          border = androidx.compose.foundation.BorderStroke(1.dp, StudioMagenta.copy(alpha = 0.65f)),
+        ) {
+          Box(contentAlignment = Alignment.Center) {
+            Icon(
+              imageVector = Icons.Filled.MusicNote,
+              contentDescription = "Lilo Studio",
+              tint = MaterialTheme.colorScheme.onPrimaryContainer,
+              modifier = Modifier.size(24.dp),
+            )
+          }
+        }
         Column {
           Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -266,10 +267,11 @@ fun MiniPlayerBar(
           modifier = Modifier.size(40.dp),
         ) {
           Box(contentAlignment = Alignment.Center) {
-            Text(
-              text = String.format("%02d", (queueIndex + 1).coerceAtLeast(1)),
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onPrimaryContainer,
+            Icon(
+              imageVector = if (currentItem.media.mediaType == MediaType.AUDIO) Icons.Filled.AudioFile else Icons.Outlined.Movie,
+              contentDescription = if (currentItem.media.mediaType == MediaType.AUDIO) "Audio playing" else "Video playing",
+              tint = MaterialTheme.colorScheme.onPrimaryContainer,
+              modifier = Modifier.size(23.dp),
             )
           }
         }
@@ -283,7 +285,7 @@ fun MiniPlayerBar(
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = "$subtitlePrefix · Queue ${queueIndex + 1} of $queueSize (M4 Playback)",
+            text = "$subtitlePrefix · ${queueIndex + 1} of $queueSize",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
