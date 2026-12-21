@@ -126,7 +126,7 @@ fun LyricsStage(
     embeddedChecked = true
   }
 
-  LaunchedEffect(mediaId, title, artist, durationMs, manualLyrics, embeddedLyrics, embeddedChecked) {
+  LaunchedEffect(mediaId, title, artist, durationMs, manualLyrics, embeddedLyrics, embeddedChecked, forceOnlineSearch) {
     if (embeddedChecked && (forceOnlineSearch || (manualLyrics.isNullOrBlank() && embeddedLyrics.isNullOrBlank() &&
       automaticLyrics.isNullOrBlank())) && title != "Nothing Playing"
     ) {
