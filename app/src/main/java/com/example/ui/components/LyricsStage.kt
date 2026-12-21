@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.StudioMagenta
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -93,6 +96,10 @@ fun LyricsStage(
   val timedLines = parsed.filter { it.timeMs != null }
   val activeIndex = timedLines.indexOfLast { (it.timeMs ?: Long.MAX_VALUE) <= positionMs }
   val listState = rememberLazyListState()
+  var readingMode by remember(mediaId) { mutableStateOf(false) }
+  var autoScroll by remember(mediaId) { mutableStateOf(false) }
+  var scrollSpeed by remember { mutableStateOf(preferences.getFloat("reading_speed", 0.6f).coerceIn(0.1f, 3f)) }
+  var fontSizeSp by remember { mutableStateOf(preferences.getInt("reading_font_size", 20).coerceIn(12, 40)) }
 
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
     if (uri != null) scope.launch {
@@ -152,8 +159,19 @@ fun LyricsStage(
     }
   }
 
-  LaunchedEffect(activeIndex, parsed.size) {
-    if (activeIndex >= 0 && parsed.isNotEmpty()) listState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
+  LaunchedEffect(activeIndex, parsed.size, readingMode) {
+    if (!readingMode && activeIndex >= 0 && parsed.isNotEmpty()) {
+      listState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
+    }
+  }
+
+  LaunchedEffect(readingMode, autoScroll, scrollSpeed, parsed.size) {
+    if (readingMode && autoScroll && parsed.isNotEmpty()) {
+      while (true) {
+        listState.scrollBy(scrollSpeed)
+        delay(16L)
+      }
+    }
   }
 
   Surface(modifier = modifier.fillMaxSize(), shape = RoundedCornerShape(24.dp), color = Color.Black.copy(alpha = 0.48f), contentColor = Color.White) {
@@ -188,6 +206,43 @@ fun LyricsStage(
             message = null
           }) { Text("REMOVE", color = Color.White) }
         }
+        if (parsed.isNotEmpty()) {
+          Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = {
+              readingMode = !readingMode
+              autoScroll = false
+            }) { Text(if (readingMode) "EXIT READING" else "READING MODE", color = Color.White) }
+          }
+          if (readingMode) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+              Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("SCROLL SPEED  ${"%.1f".format(java.util.Locale.US, scrollSpeed)}", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  TextButton(onClick = { autoScroll = !autoScroll }) { Text(if (autoScroll) "PAUSE" else "PLAY", color = Color.White) }
+                  TextButton(onClick = {
+                    autoScroll = false
+                    scope.launch { listState.animateScrollToItem(0) }
+                  }) { Text("RESET", color = Color.White) }
+                }
+              }
+              Slider(value = scrollSpeed, onValueChange = {
+                scrollSpeed = it
+                preferences.edit().putFloat("reading_speed", it).apply()
+              }, valueRange = 0.1f..3f)
+              Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("FONT SIZE  ${fontSizeSp}sp", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = {
+                  fontSizeSp = 20
+                  preferences.edit().putInt("reading_font_size", 20).apply()
+                }) { Text("DEFAULT", color = Color.White) }
+              }
+              Slider(value = fontSizeSp.toFloat(), onValueChange = {
+                fontSizeSp = it.toInt()
+                preferences.edit().putInt("reading_font_size", fontSizeSp).apply()
+              }, valueRange = 12f..40f, steps = 27)
+            }
+          }
+        }
         if (message != null) {
           Text(
             message.orEmpty(),
@@ -198,7 +253,7 @@ fun LyricsStage(
         }
         if (parsed.isNotEmpty()) {
           val displayLines = if (timedLines.isNotEmpty()) timedLines else parsed
-          LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(top = 8.dp),
+          LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
             itemsIndexed(displayLines) { index, line ->
               val current = timedLines.isNotEmpty() && index == activeIndex
@@ -222,9 +277,9 @@ fun LyricsStage(
               }
               Text(annotated,
                 color = Color.White.copy(alpha = if (current) 1f else if (index < activeIndex) 0.62f else 0.82f),
-                fontSize = if (current) 20.sp else 16.sp,
+                fontSize = if (readingMode) fontSizeSp.sp else if (current) 20.sp else 16.sp,
                 fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
-                textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center, maxLines = if (readingMode) Int.MAX_VALUE else 3, overflow = if (readingMode) TextOverflow.Clip else TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp))
             }
           }
