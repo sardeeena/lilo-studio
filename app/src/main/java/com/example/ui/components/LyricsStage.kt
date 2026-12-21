@@ -72,6 +72,7 @@ fun LyricsStage(
   var automaticLyrics by remember(mediaId) { mutableStateOf(preferences.getString("automatic_$mediaId", null)) }
   var loading by remember(mediaId) { mutableStateOf(false) }
   var forceOnlineSearch by remember(mediaId) { mutableStateOf(false) }
+  var automaticSearchAttempted by remember(mediaId) { mutableStateOf(!automaticLyrics.isNullOrBlank()) }
   var embeddedChecked by remember(mediaId) { mutableStateOf(!embeddedLyrics.isNullOrBlank() || mediaUri.isBlank()) }
   var message by remember(mediaId) { mutableStateOf<String?>(null) }
   val origin = when {
@@ -127,9 +128,10 @@ fun LyricsStage(
   }
 
   LaunchedEffect(mediaId, title, artist, durationMs, manualLyrics, embeddedLyrics, embeddedChecked, forceOnlineSearch) {
-    if (embeddedChecked && (forceOnlineSearch || (manualLyrics.isNullOrBlank() && embeddedLyrics.isNullOrBlank() &&
+    if (embeddedChecked && (forceOnlineSearch || (!automaticSearchAttempted && manualLyrics.isNullOrBlank() && embeddedLyrics.isNullOrBlank() &&
       automaticLyrics.isNullOrBlank())) && title != "Nothing Playing"
     ) {
+      automaticSearchAttempted = true
       loading = true
       message = null
       val result = withContext(Dispatchers.IO) { fetchLyricsFromLrclib(title, artist, durationMs) }
