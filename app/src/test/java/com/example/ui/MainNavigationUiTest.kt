@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -91,7 +93,8 @@ class MainNavigationUiTest {
 
     composeRule.onNodeWithTag("settings_theme_light").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("settings_speed_1.5x").performScrollTo().performClick()
+    composeRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_speed_1.5x"))
+    composeRule.onNodeWithTag("settings_speed_1.5x").performClick()
     composeRule.waitForIdle()
 
     composeRule.onNodeWithTag("nav_tab_home").performClick()
