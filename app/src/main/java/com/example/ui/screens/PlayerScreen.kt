@@ -348,7 +348,7 @@ fun PlayerScreen(
         }
         Row(
           modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+          horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           FilledTonalButton(
@@ -373,7 +373,7 @@ fun PlayerScreen(
             ) {
               Icon(Icons.Filled.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
-              Text(if (showLyrics) "HIDE LYRICS" else "LYRICS", style = MaterialTheme.typography.labelSmall)
+              Text(if (showLyrics) "HIDE" else "LYRICS", style = MaterialTheme.typography.labelSmall)
             }
             FilledTonalButton(
               onClick = { lyricsImportPicker.launch(arrayOf("*/*")) },
@@ -671,11 +671,15 @@ fun PlayerScreen(
           }
         }
       } else {
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
         FilledTonalButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
           Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
@@ -684,13 +688,19 @@ fun PlayerScreen(
         FilledTonalButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
           Icon(Icons.Filled.SkipPrevious, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(3.dp))
-          Text("PREV", style = MaterialTheme.typography.labelSmall)
+          Text("PREVIOUS", style = MaterialTheme.typography.labelSmall)
         }
         FilledTonalButton(onClick = viewModel::togglePlayback, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
           Icon(if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(3.dp))
           Text(if (uiState.isPlaying) "PAUSE" else "PLAY", style = MaterialTheme.typography.labelSmall)
         }
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
         FilledTonalButton(onClick = viewModel::skipNextInQueue, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
           Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(3.dp))
@@ -701,7 +711,7 @@ fun PlayerScreen(
           Spacer(Modifier.width(3.dp))
           Text("REPEAT", style = MaterialTheme.typography.labelSmall)
         }
-      }
+        }
       }
       Spacer(Modifier.height(12.dp))
       Text(
