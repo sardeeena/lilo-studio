@@ -87,8 +87,13 @@ fun SettingsScreen(
         val imported = withContext(Dispatchers.IO) {
           runCatching {
             val mime = context.contentResolver.getType(uri).orEmpty()
+            val displayName = context.contentResolver.query(
+              uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else "" }.orEmpty()
+            val isMp3 = mime.startsWith("audio/") || mime.contains("mpeg") ||
+              displayName.endsWith(".mp3", ignoreCase = true) || displayName.endsWith(".mpga", ignoreCase = true)
             context.contentResolver.openInputStream(uri)?.use { stream ->
-              if (mime.contains("audio") || mime.contains("mpeg")) readEmbeddedId3Lyrics(stream)
+              if (isMp3) readEmbeddedId3Lyrics(stream)
               else stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             }
           }.getOrNull()
