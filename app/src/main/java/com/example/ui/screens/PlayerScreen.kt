@@ -7,6 +7,10 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.paint
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,6 +120,9 @@ fun PlayerScreen(
   var lyricsRefreshKey by remember(current?.media?.id) { mutableStateOf(0) }
   var lyricsImportMessage by remember(current?.media?.id) { mutableStateOf<String?>(null) }
   var lyricsImportFailed by remember(current?.media?.id) { mutableStateOf(false) }
+  var hasManualLyrics by remember(current?.media?.id) {
+    mutableStateOf(current?.media?.id?.let { context.getSharedPreferences("lilo_lyrics", android.content.Context.MODE_PRIVATE).contains("manual_$it") } == true)
+  }
   val scope = rememberCoroutineScope()
   val lyricsImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
     val mediaId = current?.media?.id
@@ -152,7 +159,8 @@ fun PlayerScreen(
             .edit().putString("manual_$mediaId", imported).apply()
           lyricsRefreshKey += 1
           lyricsImportFailed = false
-          lyricsImportMessage = "Lyrics imported and saved for the current song."
+          hasManualLyrics = true
+          lyricsImportMessage = null
         } else {
           lyricsImportFailed = true
           lyricsImportMessage = result.second
@@ -327,7 +335,10 @@ fun PlayerScreen(
     }
   } else {
     Column(
-      modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()),
+      modifier = Modifier.fillMaxSize()
+        .then(if (isVideo) Modifier.background(MaterialTheme.colorScheme.background)
+          else Modifier.background(Color.Black).paint(painterResource(id = com.example.R.drawable.mp3_player_background), contentScale = ContentScale.Crop))
+        .verticalScroll(rememberScrollState()),
     ) {
     if (!videoFullscreen) {
       Column(
@@ -341,7 +352,7 @@ fun PlayerScreen(
         ) {
           if (!performanceLock) {
             IconButton(onClick = onBack) {
-              Icon(Icons.Filled.ArrowBack, contentDescription = if (isVideo) "Minimize video" else "Back")
+              Icon(Icons.Filled.ArrowBack, contentDescription = if (isVideo) "Minimize video" else "Back", tint = if (isVideo) MaterialTheme.colorScheme.onSurface else Color.White)
             }
           } else {
             Spacer(Modifier.size(48.dp))
@@ -373,15 +384,17 @@ fun PlayerScreen(
               Icon(
                 Icons.Filled.MusicNote,
                 contentDescription = if (showLyrics) "Hide lyrics" else "Show lyrics",
-                tint = if (showLyrics) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = Color.White,
               )
             }
-            IconButton(
-              onClick = { lyricsImportPicker.launch(arrayOf("*/*")) },
-              enabled = current != null,
-              modifier = Modifier.size(44.dp),
-            ) {
-              Icon(Icons.Filled.FileOpen, contentDescription = "Import lyrics")
+            if (!hasManualLyrics) {
+              IconButton(
+                onClick = { lyricsImportPicker.launch(arrayOf("*/*")) },
+                enabled = current != null,
+                modifier = Modifier.size(44.dp),
+              ) {
+                Icon(Icons.Filled.FileOpen, contentDescription = "Import lyrics", tint = Color.White)
+              }
             }
             IconButton(
               onClick = { showAudioTunePanel = !showAudioTunePanel },
@@ -390,7 +403,7 @@ fun PlayerScreen(
               Icon(
                 Icons.Filled.Tune,
                 contentDescription = if (showAudioTunePanel) "Close audio tuning" else "Open audio tuning",
-                tint = if (showAudioTunePanel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = Color.White,
               )
             }
           }
@@ -419,7 +432,7 @@ fun PlayerScreen(
             enabled = !performanceLock,
             modifier = Modifier.size(44.dp),
           ) {
-            Icon(Icons.Filled.QueueMusic, contentDescription = "Open playback queue")
+            Icon(Icons.Filled.QueueMusic, contentDescription = "Open playback queue", tint = if (isVideo) MaterialTheme.colorScheme.onSurface else Color.White)
           }
         }
         if (!isVideo && showAudioTunePanel) {
@@ -451,7 +464,7 @@ fun PlayerScreen(
             }
           }
         }
-        if (lyricsImportMessage != null) {
+        if (lyricsImportMessage != null && lyricsImportFailed) {
           Text(
             lyricsImportMessage.orEmpty(),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -585,7 +598,7 @@ fun PlayerScreen(
           }
         },
         enabled = current != null && !performanceLock && viewModel.mediaPlayer != null,
-      ) { Text("AUDIO TRACK") }
+      ) { Text("AUDIO TRACK", color = if (isVideo) MaterialTheme.colorScheme.primary else Color.White) }
       if (isVideo) {
         TextButton(
           onClick = {
@@ -606,7 +619,7 @@ fun PlayerScreen(
       Text(
         title,
         style = MaterialTheme.typography.headlineSmall,
-        color = MaterialTheme.colorScheme.onBackground,
+        color = if (isVideo) MaterialTheme.colorScheme.onBackground else Color.White,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.Center,
@@ -615,7 +628,7 @@ fun PlayerScreen(
       Text(
         artist,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (isVideo) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.82f),
         maxLines = 1,
       )
       if (uiState.playbackErrorMessage != null) {
@@ -641,8 +654,8 @@ fun PlayerScreen(
           ),
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          Text(formatDuration(position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(formatDuration(position), style = MaterialTheme.typography.labelSmall, color = Color.White)
+          Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall, color = Color.White)
         }
         Spacer(Modifier.height(12.dp))
       }
@@ -673,7 +686,7 @@ fun PlayerScreen(
           Icon(
             Icons.Filled.Shuffle,
             contentDescription = "Toggle shuffle",
-            tint = if (uiState.playbackState.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = Color.White,
             modifier = Modifier.size(22.dp),
           )
         }
@@ -682,16 +695,20 @@ fun PlayerScreen(
           enabled = current != null,
           modifier = Modifier.size(52.dp),
         ) {
-          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track", modifier = Modifier.size(30.dp))
+          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track", tint = Color.White, modifier = Modifier.size(30.dp))
         }
         FilledIconButton(
           onClick = viewModel::togglePlayback,
           enabled = current != null,
           modifier = Modifier.size(64.dp),
+          colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+            containerColor = Color.White.copy(alpha = 0.18f), contentColor = Color.White,
+          ),
         ) {
           Icon(
             if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
             contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+            tint = Color.White,
             modifier = Modifier.size(38.dp),
           )
         }
@@ -700,7 +717,7 @@ fun PlayerScreen(
           enabled = current != null,
           modifier = Modifier.size(52.dp),
         ) {
-          Icon(Icons.Filled.SkipNext, contentDescription = "Next track", modifier = Modifier.size(30.dp))
+          Icon(Icons.Filled.SkipNext, contentDescription = "Next track", tint = Color.White, modifier = Modifier.size(30.dp))
         }
         IconButton(
           onClick = viewModel::cycleQueueRepeatMode,
@@ -710,7 +727,7 @@ fun PlayerScreen(
           Icon(
             Icons.Filled.Repeat,
             contentDescription = "Cycle repeat mode",
-            tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = Color.White,
             modifier = Modifier.size(22.dp),
           )
         }
@@ -723,7 +740,7 @@ fun PlayerScreen(
           RepeatMode.ALL -> if (uiState.playbackState.shuffleEnabled) "Shuffle on · Repeat all" else "Shuffle off · Repeat all"
         },
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (isVideo) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.78f),
       )
     }
   }
