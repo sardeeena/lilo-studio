@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Pause
@@ -55,14 +55,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.round
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -143,7 +140,11 @@ private fun MiniVideoPlayerOverlay(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
       ) {
         IconButton(onClick = { wide = !wide }) {
-          Text(if (wide) "S" else "W", color = androidx.compose.ui.graphics.Color.White)
+          Icon(
+            Icons.Filled.AspectRatio,
+            contentDescription = if (wide) "Use compact mini-player size" else "Expand mini-player size",
+            tint = androidx.compose.ui.graphics.Color.White,
+          )
         }
         IconButton(onClick = onExpand) {
           Icon(Icons.Filled.OpenInFull, contentDescription = "Open full player", tint = androidx.compose.ui.graphics.Color.White)
@@ -259,27 +260,25 @@ fun LiloStudioRoot(
     }
 
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-    // A restrained 2dp blur keeps the supplied artwork atmospheric without softening it excessively.
-    Image(
-      painter = painterResource(R.drawable.lilo_background),
-      contentDescription = null,
-      contentScale = ContentScale.Crop,
-      modifier = Modifier.fillMaxSize().blur(2.dp).testTag("app_background_image"),
+    // Keep navigation and library content on a calm, opaque surface; artwork belongs to media cards and players.
+    Box(
+      modifier = Modifier.fillMaxSize()
+        .background(MaterialTheme.colorScheme.background)
+        .testTag("app_background_surface")
     )
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
     val useNavigationRail = maxWidth >= 600.dp
 
     if (useNavigationRail && currentNavDestination?.route != ROUTE_PLAYER) {
       Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       ) { innerPadding ->
         Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
           NavigationRail(
             modifier = Modifier.fillMaxHeight(),
-            containerColor = Color.Black.copy(alpha = 0.34f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
           ) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -311,8 +310,8 @@ fun LiloStudioRoot(
                     selectedIconColor = StudioMagenta,
                     selectedTextColor = StudioMagenta,
                     indicatorColor = StudioMagenta.copy(alpha = 0.18f),
-                    unselectedIconColor = Color.White.copy(alpha = 0.78f),
-                     unselectedTextColor = Color.White.copy(alpha = 0.78f),
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                   ),
               )
             }
@@ -381,7 +380,7 @@ fun LiloStudioRoot(
             }
             NavigationBar(
               modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-              containerColor = Color.Black.copy(alpha = 0.58f),
+              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
               tonalElevation = 0.dp,
             ) {
               MainDestination.entries.forEach { destination ->
