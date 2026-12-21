@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +54,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalView
@@ -75,6 +80,9 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.formatDuration
 import com.example.ui.components.LyricsStage
 import com.example.ui.theme.StudioMagenta
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(markerClass = [UnstableApi::class])
 @Composable
@@ -91,6 +99,7 @@ fun PlayerScreen(
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
   var volume by remember(viewModel) { mutableStateOf(1f) }
   var showVideoAudioPanel by remember { mutableStateOf(false) }
+  var showAudioTunePanel by remember { mutableStateOf(false) }
   var showLyrics by remember(uiState.currentQueueItem?.entry?.id) { mutableStateOf(true) }
   BackHandler(enabled = true) {
     if (performanceLock) performanceLock = false else onBack()
@@ -102,6 +111,53 @@ fun PlayerScreen(
     onDispose { hostView.keepScreenOn = false }
   }
   val current = uiState.currentQueueItem
+  var lyricsRefreshKey by remember(current?.media?.id) { mutableStateOf(0) }
+  var lyricsImportMessage by remember(current?.media?.id) { mutableStateOf<String?>(null) }
+  var lyricsImportFailed by remember(current?.media?.id) { mutableStateOf(false) }
+  val scope = rememberCoroutineScope()
+  val lyricsImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val mediaId = current?.media?.id
+    if (uri == null) {
+      lyricsImportMessage = "Lyrics import cancelled."
+      lyricsImportFailed = false
+    } else if (mediaId == null) {
+      lyricsImportMessage = "Play a song before importing lyrics."
+      lyricsImportFailed = true
+    } else {
+      scope.launch {
+        val result = withContext(Dispatchers.IO) {
+          runCatching {
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val displayName = context.contentResolver.query(
+              uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else "" }.orEmpty()
+            val isMp3 = mime.startsWith("audio/") || displayName.endsWith(".mp3", true) ||
+              displayName.endsWith(".mpga", true)
+            val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
+              if (isMp3) com.example.ui.components.readEmbeddedId3Lyrics(stream)
+              else stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } ?: error("Android could not open the selected file.")
+            raw.removePrefix("\uFEFF").trim().takeIf { it.isNotEmpty() }
+              ?: error(if (isMp3) "No embedded ID3 lyrics were found in this MP3." else "The selected lyrics file is empty.")
+          }.fold(
+            onSuccess = { it to null },
+            onFailure = { null to (it.message ?: "Could not read the selected file.") },
+          )
+        }
+        val imported = result.first
+        if (imported != null) {
+          context.getSharedPreferences("lilo_lyrics", android.content.Context.MODE_PRIVATE)
+            .edit().putString("manual_$mediaId", imported).apply()
+          lyricsRefreshKey += 1
+          lyricsImportFailed = false
+          lyricsImportMessage = "Lyrics imported and saved for the current song."
+        } else {
+          lyricsImportFailed = true
+          lyricsImportMessage = result.second
+        }
+      }
+    }
+  }
   val title =
     current?.media?.trackTitle?.takeIf { it.isNotBlank() }
       ?: current?.media?.displayName
@@ -293,7 +349,7 @@ fun PlayerScreen(
         }
         Row(
           modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+          horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           FilledTonalButton(
@@ -318,7 +374,30 @@ fun PlayerScreen(
             ) {
               Icon(Icons.Filled.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
-              Text(if (showLyrics) "HIDE LYRICS" else "LYRICS", style = MaterialTheme.typography.labelSmall)
+              Text(if (showLyrics) "HIDE" else "LYRICS", style = MaterialTheme.typography.labelSmall)
+            }
+            FilledTonalButton(
+              onClick = { lyricsImportPicker.launch(arrayOf("*/*")) },
+              enabled = current != null,
+              colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              ),
+            ) {
+              Text("IMPORT", style = MaterialTheme.typography.labelSmall)
+            }
+          }
+          if (!isVideo) {
+            FilledTonalButton(
+              onClick = { showAudioTunePanel = !showAudioTunePanel },
+              colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              ),
+            ) {
+              Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (showAudioTunePanel) "CLOSE TUNE" else "TUNE", style = MaterialTheme.typography.labelSmall)
             }
           }
           if (isVideo) {
@@ -359,6 +438,44 @@ fun PlayerScreen(
             Spacer(Modifier.width(4.dp))
             Text("QUEUE", style = MaterialTheme.typography.labelSmall)
           }
+        }
+        if (!isVideo && showAudioTunePanel) {
+          Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          ) {
+            Column(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Text("VOLUME & EQUALIZER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("VOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Slider(
+                  value = volume,
+                  onValueChange = { volume = it; viewModel.setPlaybackVolume(it) },
+                  valueRange = 0f..1f,
+                  modifier = Modifier.weight(1f),
+                  enabled = current != null,
+                )
+                Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+              EqualizerGainRow("Bass", bassGain, current != null && !performanceLock) { viewModel.setEqualizerGain("bass", it) }
+              EqualizerGainRow("Mid", midGain, current != null && !performanceLock) { viewModel.setEqualizerGain("mid", it) }
+              EqualizerGainRow("Treble", trebleGain, current != null && !performanceLock) { viewModel.setEqualizerGain("treble", it) }
+            }
+          }
+        }
+        if (lyricsImportMessage != null) {
+          Text(
+            lyricsImportMessage.orEmpty(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            color = if (lyricsImportFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+          )
         }
       }
     }
@@ -459,6 +576,7 @@ fun PlayerScreen(
             durationMs = duration,
             positionMs = position,
             mediaUri = current.media.contentUri,
+            refreshKey = lyricsRefreshKey,
             modifier = Modifier.fillMaxSize(),
           )
         } else {
@@ -497,43 +615,6 @@ fun PlayerScreen(
       }
     }
 
-    if (!isVideo) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Text("VOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Slider(
-        value = volume,
-        onValueChange = {
-          volume = it
-          viewModel.setPlaybackVolume(it)
-        },
-        valueRange = 0f..1f,
-        modifier = Modifier.weight(1f),
-        enabled = current != null,
-      )
-      Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-
-    Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 6.dp),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-      Text("EQUALIZER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-      EqualizerGainRow("Bass", bassGain, current != null && !performanceLock) {
-        viewModel.setEqualizerGain("bass", it)
-      }
-      EqualizerGainRow("Mid", midGain, current != null && !performanceLock) {
-        viewModel.setEqualizerGain("mid", it)
-      }
-      EqualizerGainRow("Treble", trebleGain, current != null && !performanceLock) {
-        viewModel.setEqualizerGain("treble", it)
-      }
-    }
-
-    }
 
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
@@ -596,49 +677,47 @@ fun PlayerScreen(
           }
         }
       } else {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        IconButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock) {
-          Icon(
-            Icons.Filled.Shuffle,
-            contentDescription = "Toggle shuffle",
-            tint = if (uiState.playbackState.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        IconButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null) {
-          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(34.dp))
-        }
-        Surface(
-          shape = RoundedCornerShape(50),
-          color = MaterialTheme.colorScheme.primary,
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          IconButton(
-            onClick = viewModel::togglePlayback,
-            enabled = current != null,
-            modifier = Modifier.size(64.dp),
-          ) {
-            Icon(
-              if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-              contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-              tint = MaterialTheme.colorScheme.onPrimary,
-              modifier = Modifier.size(34.dp),
-            )
-          }
+        FilledTonalButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+          Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("SHUFFLE", style = MaterialTheme.typography.labelSmall)
         }
-        IconButton(onClick = viewModel::skipNextInQueue, enabled = current != null) {
-          Icon(Icons.Filled.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
+        FilledTonalButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+          Icon(Icons.Filled.SkipPrevious, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(3.dp))
+          Text("PREVIOUS", style = MaterialTheme.typography.labelSmall)
         }
-        IconButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock) {
-          Icon(
-            Icons.Filled.Repeat,
-            contentDescription = "Cycle repeat mode",
-            tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+        FilledTonalButton(onClick = viewModel::togglePlayback, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+          Icon(if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(3.dp))
+          Text(if (uiState.isPlaying) "PAUSE" else "PLAY", style = MaterialTheme.typography.labelSmall)
         }
-      }
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+        FilledTonalButton(onClick = viewModel::skipNextInQueue, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+          Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(3.dp))
+          Text("NEXT", style = MaterialTheme.typography.labelSmall)
+        }
+        FilledTonalButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+          Icon(Icons.Filled.Repeat, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(3.dp))
+          Text("REPEAT", style = MaterialTheme.typography.labelSmall)
+        }
+        }
       }
       Spacer(Modifier.height(12.dp))
       Text(
@@ -653,6 +732,7 @@ fun PlayerScreen(
     }
   }
   }
+}
 }
 
 

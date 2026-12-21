@@ -62,12 +62,16 @@ fun LyricsStage(
   durationMs: Long,
   positionMs: Long,
   mediaUri: String,
+  refreshKey: Int = 0,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val preferences = remember(context) { context.getSharedPreferences("lilo_lyrics", Context.MODE_PRIVATE) }
   var manualLyrics by remember(mediaId) { mutableStateOf(preferences.getString("manual_$mediaId", null)) }
+  LaunchedEffect(mediaId, refreshKey) {
+    manualLyrics = preferences.getString("manual_$mediaId", null)
+  }
   var embeddedLyrics by remember(mediaId) { mutableStateOf(preferences.getString("embedded_$mediaId", null)) }
   var automaticLyrics by remember(mediaId) { mutableStateOf(preferences.getString("automatic_$mediaId", null)) }
   var loading by remember(mediaId) { mutableStateOf(false) }
@@ -91,24 +95,28 @@ fun LyricsStage(
 
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
     if (uri != null) scope.launch {
-      val imported = withContext(Dispatchers.IO) {
+      val result = withContext(Dispatchers.IO) {
         runCatching {
           val mime = context.contentResolver.getType(uri).orEmpty()
           val name = queryDisplayName(context, uri).orEmpty()
-          context.contentResolver.openInputStream(uri)?.use { stream ->
-            if (mime.contains("audio") || name.endsWith(".mp3", true) || name.endsWith(".mpga", true)) {
-              readEmbeddedId3Lyrics(stream)
-            } else {
-              stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            }
-          }
-        }.getOrNull()
+          val isMp3 = mime.startsWith("audio/") || name.endsWith(".mp3", true) || name.endsWith(".mpga", true)
+          val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
+            if (isMp3) readEmbeddedId3Lyrics(stream)
+            else stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+          } ?: error("Android could not open the selected file.")
+          raw.removePrefix("\uFEFF").trim().takeIf { it.isNotEmpty() }
+            ?: error(if (isMp3) "No embedded ID3 lyrics were found in this MP3." else "The selected lyrics file is empty.")
+        }.fold(
+          onSuccess = { it to null },
+          onFailure = { null to (it.message ?: "Could not read the selected file.") },
+        )
       }
-      if (!imported.isNullOrBlank()) {
+      val imported = result.first
+      if (imported != null) {
         manualLyrics = imported
         preferences.edit().putString("manual_$mediaId", imported).apply()
         message = "Lyrics imported and saved for this track."
-      } else message = "No readable lyrics found in that file."
+      } else message = result.second
     }
   }
 
@@ -161,7 +169,7 @@ fun LyricsStage(
             }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
           }
           Column(horizontalAlignment = Alignment.End) {
-            TextButton(onClick = { picker.launch(arrayOf("text/*", "application/x-subrip", "application/octet-stream")) }) {
+            TextButton(onClick = { picker.launch(arrayOf("*/*")) }) {
               Text("IMPORT LYRICS FILE", color = StudioMagenta)
             }
             TextButton(onClick = { picker.launch(arrayOf("audio/mpeg", "audio/mp3", "application/octet-stream")) }) {
@@ -176,6 +184,14 @@ fun LyricsStage(
             manualLyrics = null
             message = "Manual lyrics removed. Embedded or automatic lyrics will be used."
           }) { Text("REMOVE", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (message != null) {
+          Text(
+            message.orEmpty(),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+          )
         }
         if (parsed.isNotEmpty()) {
           val displayLines = if (timedLines.isNotEmpty()) timedLines else parsed
