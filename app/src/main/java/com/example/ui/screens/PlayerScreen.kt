@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -677,46 +678,59 @@ fun PlayerScreen(
           }
         }
       } else {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-          verticalAlignment = Alignment.CenterVertically,
+        IconButton(
+          onClick = viewModel::toggleQueueShuffle,
+          enabled = current != null && !performanceLock,
+          modifier = Modifier.size(44.dp),
         ) {
-        FilledTonalButton(onClick = viewModel::toggleQueueShuffle, enabled = current != null && !performanceLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-          Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(4.dp))
-          Text("SHUFFLE", style = MaterialTheme.typography.labelSmall)
+          Icon(
+            Icons.Filled.Shuffle,
+            contentDescription = "Toggle shuffle",
+            tint = if (uiState.playbackState.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+          )
         }
-        FilledTonalButton(onClick = viewModel::skipPreviousInQueue, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-          Icon(Icons.Filled.SkipPrevious, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(3.dp))
-          Text("PREVIOUS", style = MaterialTheme.typography.labelSmall)
-        }
-        FilledTonalButton(onClick = viewModel::togglePlayback, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-          Icon(if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(3.dp))
-          Text(if (uiState.isPlaying) "PAUSE" else "PLAY", style = MaterialTheme.typography.labelSmall)
-        }
-        }
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-          verticalAlignment = Alignment.CenterVertically,
+        IconButton(
+          onClick = viewModel::skipPreviousInQueue,
+          enabled = current != null,
+          modifier = Modifier.size(52.dp),
         ) {
-        FilledTonalButton(onClick = viewModel::skipNextInQueue, enabled = current != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-          Icon(Icons.Filled.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(3.dp))
-          Text("NEXT", style = MaterialTheme.typography.labelSmall)
+          Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track", modifier = Modifier.size(30.dp))
         }
-        FilledTonalButton(onClick = viewModel::cycleQueueRepeatMode, enabled = current != null && !performanceLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-          Icon(Icons.Filled.Repeat, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(3.dp))
-          Text("REPEAT", style = MaterialTheme.typography.labelSmall)
+        FilledIconButton(
+          onClick = viewModel::togglePlayback,
+          enabled = current != null,
+          modifier = Modifier.size(64.dp),
+        ) {
+          Icon(
+            if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+            modifier = Modifier.size(38.dp),
+          )
         }
+        IconButton(
+          onClick = viewModel::skipNextInQueue,
+          enabled = current != null,
+          modifier = Modifier.size(52.dp),
+        ) {
+          Icon(Icons.Filled.SkipNext, contentDescription = "Next track", modifier = Modifier.size(30.dp))
+        }
+        IconButton(
+          onClick = viewModel::cycleQueueRepeatMode,
+          enabled = current != null && !performanceLock,
+          modifier = Modifier.size(44.dp),
+        ) {
+          Icon(
+            Icons.Filled.Repeat,
+            contentDescription = "Cycle repeat mode",
+            tint = if (uiState.playbackState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+          )
         }
       }
       Spacer(Modifier.height(12.dp))
