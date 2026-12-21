@@ -727,6 +727,7 @@ fun PlayerScreen(
   }
   }
 }
+}
 
 
 @Composable
