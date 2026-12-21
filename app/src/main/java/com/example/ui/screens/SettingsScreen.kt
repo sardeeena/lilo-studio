@@ -124,7 +124,7 @@ fun SettingsScreen(
               onClick = {
                 pendingLyricsSongId = track.id
                 showLyricsSongPicker = false
-                lyricsFilePicker.launch(arrayOf("text/*", "application/x-subrip", "audio/mpeg", "audio/mp3", "application/octet-stream"))
+                lyricsFilePicker.launch(arrayOf("*/*"))
               },
               modifier = Modifier.fillMaxWidth(),
             ) {
@@ -320,27 +320,20 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.primary,
               )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              IconButton(
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              TextButton(
                 onClick = { onSubtitleSizeChange(preferences.subtitleFontSizeSp - 2) },
                 enabled = preferences.subtitleFontSizeSp > 12,
                 modifier = Modifier.testTag("settings_subtitle_decrease"),
-              ) {
-                Icon(
-                  imageVector = Icons.Filled.Remove,
-                  contentDescription = "Decrease subtitle font size",
-                )
-              }
-              IconButton(
+              ) { Text("− DECREASE") }
+              TextButton(
                 onClick = { onSubtitleSizeChange(preferences.subtitleFontSizeSp + 2) },
                 enabled = preferences.subtitleFontSizeSp < 32,
                 modifier = Modifier.testTag("settings_subtitle_increase"),
-              ) {
-                Icon(
-                  imageVector = Icons.Filled.Add,
-                  contentDescription = "Increase subtitle font size",
-                )
-              }
+              ) { Text("+ INCREASE") }
             }
           }
           SettingsSwitchRow(
