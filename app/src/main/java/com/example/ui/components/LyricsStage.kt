@@ -62,12 +62,16 @@ fun LyricsStage(
   durationMs: Long,
   positionMs: Long,
   mediaUri: String,
+  refreshKey: Int = 0,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val preferences = remember(context) { context.getSharedPreferences("lilo_lyrics", Context.MODE_PRIVATE) }
   var manualLyrics by remember(mediaId) { mutableStateOf(preferences.getString("manual_$mediaId", null)) }
+  LaunchedEffect(mediaId, refreshKey) {
+    manualLyrics = preferences.getString("manual_$mediaId", null)
+  }
   var embeddedLyrics by remember(mediaId) { mutableStateOf(preferences.getString("embedded_$mediaId", null)) }
   var automaticLyrics by remember(mediaId) { mutableStateOf(preferences.getString("automatic_$mediaId", null)) }
   var loading by remember(mediaId) { mutableStateOf(false) }
