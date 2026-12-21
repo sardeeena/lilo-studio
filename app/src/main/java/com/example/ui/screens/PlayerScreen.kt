@@ -99,6 +99,7 @@ fun PlayerScreen(
   var videoResizeMode by remember { mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
   var volume by remember(viewModel) { mutableStateOf(1f) }
   var showVideoAudioPanel by remember { mutableStateOf(false) }
+  var showAudioTunePanel by remember { mutableStateOf(false) }
   var showLyrics by remember(uiState.currentQueueItem?.entry?.id) { mutableStateOf(true) }
   BackHandler(enabled = true) {
     if (performanceLock) performanceLock = false else onBack()
@@ -386,6 +387,19 @@ fun PlayerScreen(
               Text("IMPORT", style = MaterialTheme.typography.labelSmall)
             }
           }
+          if (!isVideo) {
+            FilledTonalButton(
+              onClick = { showAudioTunePanel = !showAudioTunePanel },
+              colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              ),
+            ) {
+              Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (showAudioTunePanel) "CLOSE TUNE" else "TUNE", style = MaterialTheme.typography.labelSmall)
+            }
+          }
           if (isVideo) {
             FilledTonalButton(
               onClick = { videoResizeMode = if (videoResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT },
@@ -423,6 +437,35 @@ fun PlayerScreen(
             Icon(Icons.Filled.QueueMusic, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text("QUEUE", style = MaterialTheme.typography.labelSmall)
+          }
+        }
+        if (!isVideo && showAudioTunePanel) {
+          Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          ) {
+            Column(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Text("VOLUME & EQUALIZER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("VOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Slider(
+                  value = volume,
+                  onValueChange = { volume = it; viewModel.setPlaybackVolume(it) },
+                  valueRange = 0f..1f,
+                  modifier = Modifier.weight(1f),
+                  enabled = current != null,
+                )
+                Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+              EqualizerGainRow("Bass", bassGain, current != null && !performanceLock) { viewModel.setEqualizerGain("bass", it) }
+              EqualizerGainRow("Mid", midGain, current != null && !performanceLock) { viewModel.setEqualizerGain("mid", it) }
+              EqualizerGainRow("Treble", trebleGain, current != null && !performanceLock) { viewModel.setEqualizerGain("treble", it) }
+            }
           }
         }
         if (lyricsImportMessage != null) {
@@ -572,43 +615,6 @@ fun PlayerScreen(
       }
     }
 
-    if (!isVideo) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Text("VOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Slider(
-        value = volume,
-        onValueChange = {
-          volume = it
-          viewModel.setPlaybackVolume(it)
-        },
-        valueRange = 0f..1f,
-        modifier = Modifier.weight(1f),
-        enabled = current != null,
-      )
-      Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-
-    Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 6.dp),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-      Text("EQUALIZER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-      EqualizerGainRow("Bass", bassGain, current != null && !performanceLock) {
-        viewModel.setEqualizerGain("bass", it)
-      }
-      EqualizerGainRow("Mid", midGain, current != null && !performanceLock) {
-        viewModel.setEqualizerGain("mid", it)
-      }
-      EqualizerGainRow("Treble", trebleGain, current != null && !performanceLock) {
-        viewModel.setEqualizerGain("treble", it)
-      }
-    }
-
-    }
 
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
