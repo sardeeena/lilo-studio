@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Pause
@@ -139,7 +140,11 @@ private fun MiniVideoPlayerOverlay(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
       ) {
         IconButton(onClick = { wide = !wide }) {
-          Text(if (wide) "S" else "W", color = androidx.compose.ui.graphics.Color.White)
+          Icon(
+            Icons.Filled.AspectRatio,
+            contentDescription = if (wide) "Use compact mini-player size" else "Expand mini-player size",
+            tint = androidx.compose.ui.graphics.Color.White,
+          )
         }
         IconButton(onClick = onExpand) {
           Icon(Icons.Filled.OpenInFull, contentDescription = "Open full player", tint = androidx.compose.ui.graphics.Color.White)
