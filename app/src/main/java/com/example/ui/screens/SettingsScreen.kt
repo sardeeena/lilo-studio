@@ -139,7 +139,7 @@ fun SettingsScreen(
     )
 
     LazyColumn(
-      modifier = Modifier.fillMaxSize(),
+      modifier = Modifier.fillMaxSize().testTag("settings_list"),
       contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
