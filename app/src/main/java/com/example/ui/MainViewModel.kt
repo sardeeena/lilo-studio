@@ -896,8 +896,21 @@ class MainViewModel(
     viewModelScope.launch { preferencesRepository.setBackgroundAudioEnabled(enabled) }
   }
 
+  /** Apply the background-audio preference when the activity leaves the foreground. */
+  fun onAppBackgrounded() {
+    val state = uiState.value
+    val current = state.currentQueueItem?.media
+    val keepAudio = state.preferences.backgroundAudioEnabled &&
+      current?.mediaType == MediaType.AUDIO
+    if (!keepAudio) playbackController.pause()
+  }
+
   fun setRememberBrightness(enabled: Boolean) {
     viewModelScope.launch { preferencesRepository.setRememberBrightness(enabled) }
+  }
+
+  fun setPlayerBrightness(brightness: Float) {
+    viewModelScope.launch { preferencesRepository.setPlayerBrightness(brightness) }
   }
 
   fun setAutoPlayNext(enabled: Boolean) {

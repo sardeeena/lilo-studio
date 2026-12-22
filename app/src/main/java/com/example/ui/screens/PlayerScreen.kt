@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.TypedValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.paint
@@ -56,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,14 +109,47 @@ fun PlayerScreen(
   var showVideoAudioPanel by remember { mutableStateOf(false) }
   var showAudioTunePanel by remember { mutableStateOf(false) }
   var showLyrics by remember(uiState.currentQueueItem?.entry?.id) { mutableStateOf(true) }
+  var brightnessDraft by remember(uiState.preferences.playerBrightness) { mutableStateOf(uiState.preferences.playerBrightness) }
   BackHandler(enabled = true) {
     if (performanceLock) performanceLock = false else onBack()
   }
   val hostView = LocalView.current
   val context = LocalContext.current
+  val playerWindow = remember(context) { context.findActivity()?.window }
+  val originalWindowBrightness = remember(playerWindow) { playerWindow?.attributes?.screenBrightness ?: -1f }
+  SideEffect {
+    if (playerWindow != null) {
+      val isVideoSurface = uiState.currentQueueItem?.media?.mediaType == MediaType.VIDEO
+      playerWindow.attributes = playerWindow.attributes.apply {
+        screenBrightness = if (isVideoSurface && uiState.preferences.rememberBrightness) {
+          uiState.preferences.playerBrightness.coerceIn(0.05f, 1.0f)
+        } else {
+          originalWindowBrightness
+        }
+      }
+    }
+  }
+  DisposableEffect(playerWindow) {
+    onDispose {
+      if (playerWindow != null) {
+        playerWindow.attributes = playerWindow.attributes.apply {
+          screenBrightness = originalWindowBrightness
+        }
+      }
+    }
+  }
   DisposableEffect(hostView, performanceLock) {
     hostView.keepScreenOn = performanceLock
     onDispose { hostView.keepScreenOn = false }
+  }
+  val mediaPlayer = viewModel.mediaPlayer
+  DisposableEffect(mediaPlayer, uiState.preferences.subtitlesEnabled) {
+    mediaPlayer?.let { player ->
+      player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !uiState.preferences.subtitlesEnabled)
+        .build()
+    }
+    onDispose { }
   }
   val current = uiState.currentQueueItem
   var lyricsRefreshKey by remember(current?.media?.id) { mutableStateOf(0) }
@@ -190,11 +225,13 @@ fun PlayerScreen(
             .inflate(com.example.R.layout.lilo_player_view_texture, null) as PlayerView).apply {
             resizeMode = videoResizeMode
             player = viewModel.mediaPlayer
+            applySubtitlePreferences(uiState.preferences.subtitlesEnabled, uiState.preferences.subtitleFontSizeSp)
           }
         },
         update = { playerView ->
           playerView.player = viewModel.mediaPlayer
           playerView.resizeMode = videoResizeMode
+          playerView.applySubtitlePreferences(uiState.preferences.subtitlesEnabled, uiState.preferences.subtitleFontSizeSp)
         },
         onRelease = { playerView -> playerView.player = null },
         modifier = Modifier.fillMaxSize(),
@@ -297,10 +334,22 @@ fun PlayerScreen(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              Text("VOLUME & EQUALIZER", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
+              Text("VIDEO CONTROLS", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
               IconButton(onClick = { showVideoAudioPanel = false }, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Filled.Close, contentDescription = "Close controls", tint = androidx.compose.ui.graphics.Color.White)
               }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text("BRIGHTNESS", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+              Slider(
+                value = brightnessDraft,
+                onValueChange = { brightnessDraft = it },
+                onValueChangeFinished = { viewModel.setPlayerBrightness(brightnessDraft) },
+                valueRange = 0.05f..1.0f,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                enabled = current != null && uiState.preferences.rememberBrightness,
+              )
+              Text("${(brightnessDraft * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text("VOL", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
@@ -486,11 +535,13 @@ fun PlayerScreen(
             .inflate(com.example.R.layout.lilo_player_view_texture, null) as PlayerView).apply {
             resizeMode = videoResizeMode
             player = viewModel.mediaPlayer
+            applySubtitlePreferences(uiState.preferences.subtitlesEnabled, uiState.preferences.subtitleFontSizeSp)
           }
           },
           update = { playerView ->
             playerView.player = viewModel.mediaPlayer
             playerView.resizeMode = videoResizeMode
+            playerView.applySubtitlePreferences(uiState.preferences.subtitlesEnabled, uiState.preferences.subtitleFontSizeSp)
           },
           onRelease = { playerView -> playerView.player = null },
           modifier = Modifier.fillMaxSize(),
@@ -595,6 +646,10 @@ fun PlayerScreen(
         TextButton(
           onClick = {
             viewModel.mediaPlayer?.let { player ->
+              player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .build()
+              if (!uiState.preferences.subtitlesEnabled) viewModel.setSubtitlesEnabled(true)
               TrackSelectionDialogBuilder(context, "Subtitles", player, C.TRACK_TYPE_TEXT).build().show()
             }
           },
@@ -770,4 +825,29 @@ private fun EqualizerGainRow(
       textAlign = TextAlign.End,
     )
   }
+}
+
+
+@OptIn(markerClass = [UnstableApi::class])
+private fun PlayerView.applySubtitlePreferences(enabled: Boolean, sizeSp: Int) {
+  subtitleView?.apply {
+    setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp.coerceIn(12, 32).toFloat())
+    setApplyEmbeddedStyles(false)
+    setApplyEmbeddedFontSizes(false)
+  }
+  player?.let { mediaPlayer ->
+    mediaPlayer.trackSelectionParameters = mediaPlayer.trackSelectionParameters.buildUpon()
+      .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)
+      .build()
+  }
+}
+
+
+private fun android.content.Context.findActivity(): android.app.Activity? {
+  var current: android.content.Context? = this
+  while (current is android.content.ContextWrapper) {
+    if (current is android.app.Activity) return current
+    current = current.baseContext
+  }
+  return current as? android.app.Activity
 }

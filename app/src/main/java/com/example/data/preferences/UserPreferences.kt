@@ -18,6 +18,7 @@ data class UserPreferences(
   val subtitleFontSizeSp: Int = 18,
   val backgroundAudioEnabled: Boolean = false,
   val rememberBrightness: Boolean = true,
+  val playerBrightness: Float = 0.5f,
   val autoPlayNext: Boolean = true,
   val complimentNotificationsEnabled: Boolean = false,
 ) {

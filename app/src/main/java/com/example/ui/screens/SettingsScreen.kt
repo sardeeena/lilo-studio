@@ -352,7 +352,7 @@ fun SettingsScreen(
           )
           SettingsSwitchRow(
             title = "Remember screen brightness",
-            subtitle = "Restore your preferred player brightness gesture level",
+            subtitle = "Restore the brightness level selected in the video player's Tune panel",
             checked = preferences.rememberBrightness,
             testTag = "settings_switch_brightness",
             onCheckedChange = onRememberBrightnessChange,

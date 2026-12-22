@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.local.db.RepeatMode
@@ -31,6 +32,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     val SUBTITLE_FONT_SIZE_SP = intPreferencesKey("subtitle_font_size_sp")
     val BACKGROUND_AUDIO_ENABLED = booleanPreferencesKey("background_audio_enabled")
     val REMEMBER_BRIGHTNESS = booleanPreferencesKey("remember_brightness")
+    val PLAYER_BRIGHTNESS = floatPreferencesKey("player_brightness")
     val AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next")
     val COMPLIMENT_NOTIFICATIONS_ENABLED = booleanPreferencesKey("compliment_notifications_enabled")
   }
@@ -84,6 +86,10 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     dataStore.edit { prefs -> prefs[Keys.REMEMBER_BRIGHTNESS] = enabled }
   }
 
+  suspend fun setPlayerBrightness(brightness: Float) {
+    dataStore.edit { prefs -> prefs[Keys.PLAYER_BRIGHTNESS] = brightness.coerceIn(0.05f, 1.0f) }
+  }
+
   suspend fun setAutoPlayNext(enabled: Boolean) {
     dataStore.edit { prefs -> prefs[Keys.AUTO_PLAY_NEXT] = enabled }
   }
@@ -113,6 +119,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
       subtitleFontSizeSp = prefs[Keys.SUBTITLE_FONT_SIZE_SP] ?: 18,
       backgroundAudioEnabled = prefs[Keys.BACKGROUND_AUDIO_ENABLED] ?: false,
       rememberBrightness = prefs[Keys.REMEMBER_BRIGHTNESS] ?: true,
+      playerBrightness = (prefs[Keys.PLAYER_BRIGHTNESS] ?: 0.5f).coerceIn(0.05f, 1.0f),
       autoPlayNext = prefs[Keys.AUTO_PLAY_NEXT] ?: true,
       complimentNotificationsEnabled = prefs[Keys.COMPLIMENT_NOTIFICATIONS_ENABLED] ?: false,
     )

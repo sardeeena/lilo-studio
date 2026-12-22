@@ -37,6 +37,7 @@ class UserPreferencesRepositoryTest {
     assertTrue(defaults.subtitlesEnabled)
     assertEquals(18, defaults.subtitleFontSizeSp)
     assertFalse(defaults.backgroundAudioEnabled)
+    assertEquals(0.5f, defaults.playerBrightness)
 
     repo.setThemeMode(ThemeMode.LIGHT)
     repo.setDefaultPlaybackSpeed(1.75f)
@@ -46,6 +47,8 @@ class UserPreferencesRepositoryTest {
     repo.setSubtitlesEnabled(false)
     repo.setSubtitleFontSizeSp(40) // clamped to 32
     repo.setBackgroundAudioEnabled(true)
+    repo.setRememberBrightness(false)
+    repo.setPlayerBrightness(0.82f)
 
     val updated = repo.userPreferences.first()
     assertEquals(ThemeMode.LIGHT, updated.themeMode)
@@ -56,5 +59,11 @@ class UserPreferencesRepositoryTest {
     assertFalse(updated.subtitlesEnabled)
     assertEquals(32, updated.subtitleFontSizeSp)
     assertTrue(updated.backgroundAudioEnabled)
+    assertFalse(updated.rememberBrightness)
+    assertEquals(0.82f, updated.playerBrightness)
+    repo.setPlayerBrightness(2.0f)
+    assertEquals(1.0f, repo.userPreferences.first().playerBrightness)
+    repo.setPlayerBrightness(0.0f)
+    assertEquals(0.05f, repo.userPreferences.first().playerBrightness)
   }
 }

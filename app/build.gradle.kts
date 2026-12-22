@@ -39,6 +39,9 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
+      // Keep R8 disabled until a minified build is exercised on a real device. The yt-dlp
+      // Android bundle includes Python/native and reflective entry points; a successful CI
+      // shrink alone cannot prove downloader and playback behavior survives obfuscation.
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in

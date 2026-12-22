@@ -285,7 +285,7 @@ fun LiloStudioRoot(
           NavigationRail(
             modifier = Modifier.fillMaxHeight(),
             containerColor = Color.Black.copy(alpha = 0.34f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            contentColor = Color.White,
           ) {
             Spacer(modifier = Modifier.height(12.dp))
             MainDestination.entries.forEach { destination ->
@@ -313,11 +313,11 @@ fun LiloStudioRoot(
                 },
                 colors =
                   NavigationRailItemDefaults.colors(
-                    selectedIconColor = StudioMagenta,
-                    selectedTextColor = StudioMagenta,
+                    selectedIconColor = Color(0xFFFFB8F1),
+                    selectedTextColor = Color(0xFFFFB8F1),
                     indicatorColor = StudioMagenta.copy(alpha = 0.18f),
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedIconColor = Color.White.copy(alpha = 0.82f),
+                     unselectedTextColor = Color.White.copy(alpha = 0.82f),
                   ),
               )
             }
