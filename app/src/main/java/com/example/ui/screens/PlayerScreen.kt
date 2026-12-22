@@ -334,7 +334,7 @@ fun PlayerScreen(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              Text("VOLUME & EQUALIZER", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
+              Text("VIDEO CONTROLS", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
               IconButton(onClick = { showVideoAudioPanel = false }, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Filled.Close, contentDescription = "Close controls", tint = androidx.compose.ui.graphics.Color.White)
               }
