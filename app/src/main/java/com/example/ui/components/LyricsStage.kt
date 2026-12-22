@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -213,35 +214,6 @@ fun LyricsStage(
               autoScroll = false
             }) { Text(if (readingMode) "EXIT READING" else "READING MODE", color = Color.White) }
           }
-          if (readingMode) {
-            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-              Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("SCROLL SPEED  ${"%.1f".format(java.util.Locale.US, scrollSpeed)}", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                  TextButton(onClick = { autoScroll = !autoScroll }) { Text(if (autoScroll) "PAUSE" else "PLAY", color = Color.White) }
-                  TextButton(onClick = {
-                    autoScroll = false
-                    scope.launch { listState.animateScrollToItem(0) }
-                  }) { Text("RESET", color = Color.White) }
-                }
-              }
-              Slider(value = scrollSpeed, onValueChange = {
-                scrollSpeed = it
-                preferences.edit().putFloat("reading_speed", it).apply()
-              }, valueRange = 0.1f..3f)
-              Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("FONT SIZE  ${fontSizeSp}sp", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                TextButton(onClick = {
-                  fontSizeSp = 20
-                  preferences.edit().putInt("reading_font_size", 20).apply()
-                }) { Text("DEFAULT", color = Color.White) }
-              }
-              Slider(value = fontSizeSp.toFloat(), onValueChange = {
-                fontSizeSp = it.toInt()
-                preferences.edit().putInt("reading_font_size", fontSizeSp).apply()
-              }, valueRange = 12f..40f, steps = 27)
-            }
-          }
         }
         if (message != null) {
           Text(
@@ -253,8 +225,9 @@ fun LyricsStage(
         }
         if (parsed.isNotEmpty()) {
           val displayLines = if (timedLines.isNotEmpty()) timedLines else parsed
-          LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
+          Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(top = 8.dp),
+              horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
             itemsIndexed(displayLines) { index, line ->
               val current = timedLines.isNotEmpty() && index == activeIndex
               val nextLineTime = timedLines.getOrNull(index + 1)?.timeMs
@@ -281,6 +254,57 @@ fun LyricsStage(
                 fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
                 textAlign = TextAlign.Center, maxLines = if (readingMode) Int.MAX_VALUE else 3, overflow = if (readingMode) TextOverflow.Clip else TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp))
+            }
+            if (readingMode) {
+              Surface(
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 4.dp).width(216.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = Color.Black.copy(alpha = 0.54f),
+                contentColor = Color.White,
+                tonalElevation = 0.dp,
+              ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("READING", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      TextButton(onClick = { autoScroll = !autoScroll }) {
+                        Text(if (autoScroll) "PAUSE" else "PLAY", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                      }
+                      TextButton(onClick = {
+                        autoScroll = false
+                        scope.launch { listState.animateScrollToItem(0) }
+                      }) { Text("RESET", color = Color.White, style = MaterialTheme.typography.labelSmall) }
+                    }
+                  }
+                  Text("SPEED  ${"%.1f".format(java.util.Locale.US, scrollSpeed)}×", color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.labelSmall)
+                  Slider(
+                    modifier = Modifier.height(30.dp),
+                    value = scrollSpeed,
+                    onValueChange = {
+                      scrollSpeed = it
+                      preferences.edit().putFloat("reading_speed", it).apply()
+                    },
+                    valueRange = 0.1f..3f,
+                  )
+                  Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("FONT  ${fontSizeSp}sp", color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.labelSmall)
+                    TextButton(onClick = {
+                      fontSizeSp = 20
+                      preferences.edit().putInt("reading_font_size", 20).apply()
+                    }) { Text("DEFAULT", color = Color.White, style = MaterialTheme.typography.labelSmall) }
+                  }
+                  Slider(
+                    modifier = Modifier.height(30.dp),
+                    value = fontSizeSp.toFloat(),
+                    onValueChange = {
+                      fontSizeSp = it.toInt()
+                      preferences.edit().putInt("reading_font_size", fontSizeSp).apply()
+                    },
+                    valueRange = 12f..40f,
+                    steps = 27,
+                  )
+                }
+              }
             }
           }
         } else Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
