@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.blur
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Close
@@ -60,6 +62,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.round
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -260,25 +264,27 @@ fun LiloStudioRoot(
     }
 
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-    // Keep navigation and library content on a calm, opaque surface; artwork belongs to media cards and players.
-    Box(
-      modifier = Modifier.fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)
-        .testTag("app_background_surface")
+    // Restore the supplied studio artwork as the app-wide backdrop. The MP3 player keeps its own dedicated background.
+    Image(
+      painter = painterResource(R.drawable.lilo_background),
+      contentDescription = null,
+      contentScale = ContentScale.Crop,
+      modifier = Modifier.fillMaxSize().blur(2.dp).testTag("app_background_image"),
     )
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
     val useNavigationRail = maxWidth >= 600.dp
 
     if (useNavigationRail && currentNavDestination?.route != ROUTE_PLAYER) {
       Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       ) { innerPadding ->
         Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
           NavigationRail(
             modifier = Modifier.fillMaxHeight(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = Color.Black.copy(alpha = 0.34f),
             contentColor = MaterialTheme.colorScheme.onSurface,
           ) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -380,7 +386,7 @@ fun LiloStudioRoot(
             }
             NavigationBar(
               modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+              containerColor = Color.Black.copy(alpha = 0.58f),
               tonalElevation = 0.dp,
             ) {
               MainDestination.entries.forEach { destination ->
