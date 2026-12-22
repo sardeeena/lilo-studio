@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.TypedValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.paint
@@ -116,6 +117,15 @@ fun PlayerScreen(
     hostView.keepScreenOn = performanceLock
     onDispose { hostView.keepScreenOn = false }
   }
+  val mediaPlayer = viewModel.mediaPlayer
+  DisposableEffect(mediaPlayer, uiState.preferences.subtitlesEnabled) {
+    mediaPlayer?.let { player ->
+      player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !uiState.preferences.subtitlesEnabled)
+        .build()
+    }
+    onDispose { }
+  }
   val current = uiState.currentQueueItem
   var lyricsRefreshKey by remember(current?.media?.id) { mutableStateOf(0) }
   var lyricsImportMessage by remember(current?.media?.id) { mutableStateOf<String?>(null) }
@@ -190,11 +200,13 @@ fun PlayerScreen(
             .inflate(com.example.R.layout.lilo_player_view_texture, null) as PlayerView).apply {
             resizeMode = videoResizeMode
             player = viewModel.mediaPlayer
+            applySubtitlePreferences(uiState.preferences.subtitlesEnabled, uiState.preferences.subtitleFontSizeSp)
           }
         },
         update = { playerView ->
           playerView.player = viewModel.mediaPlayer
           playerView.resizeMode = videoResizeMode
+          playerView.applySubtitlePreferences(uiState.preferences.subtitlesEnabled, uiState.preferences.subtitleFontSizeSp)
         },
         onRelease = { playerView -> playerView.player = null },
         modifier = Modifier.fillMaxSize(),
@@ -769,5 +781,20 @@ private fun EqualizerGainRow(
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = TextAlign.End,
     )
+  }
+}
+
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun PlayerView.applySubtitlePreferences(enabled: Boolean, sizeSp: Int) {
+  subtitleView?.apply {
+    setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp.coerceIn(12, 32).toFloat())
+    setApplyEmbeddedStyles(false)
+    setApplyEmbeddedFontSizes(false)
+  }
+  player?.let { mediaPlayer ->
+    mediaPlayer.trackSelectionParameters = mediaPlayer.trackSelectionParameters.buildUpon()
+      .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)
+      .build()
   }
 }
