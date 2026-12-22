@@ -255,6 +255,7 @@ fun LyricsStage(
                 textAlign = TextAlign.Center, maxLines = if (readingMode) Int.MAX_VALUE else 3, overflow = if (readingMode) TextOverflow.Clip else TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp))
             }
+          }
             if (readingMode) {
               Surface(
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 4.dp).width(216.dp),
