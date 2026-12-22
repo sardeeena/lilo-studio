@@ -826,7 +826,7 @@ private fun EqualizerGainRow(
 }
 
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(markerClass = [UnstableApi::class])
 private fun PlayerView.applySubtitlePreferences(enabled: Boolean, sizeSp: Int) {
   subtitleView?.apply {
     setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp.coerceIn(12, 32).toFloat())
