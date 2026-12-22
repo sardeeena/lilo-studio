@@ -909,6 +909,10 @@ class MainViewModel(
     viewModelScope.launch { preferencesRepository.setRememberBrightness(enabled) }
   }
 
+  fun setPlayerBrightness(brightness: Float) {
+    viewModelScope.launch { preferencesRepository.setPlayerBrightness(brightness) }
+  }
+
   fun setAutoPlayNext(enabled: Boolean) {
     playbackController.setAutoPlayNextEnabled(enabled)
     viewModelScope.launch { preferencesRepository.setAutoPlayNext(enabled) }
