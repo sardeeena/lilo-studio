@@ -109,6 +109,7 @@ fun PlayerScreen(
   var showVideoAudioPanel by remember { mutableStateOf(false) }
   var showAudioTunePanel by remember { mutableStateOf(false) }
   var showLyrics by remember(uiState.currentQueueItem?.entry?.id) { mutableStateOf(true) }
+  var brightnessDraft by remember(uiState.preferences.playerBrightness) { mutableStateOf(uiState.preferences.playerBrightness) }
   BackHandler(enabled = true) {
     if (performanceLock) performanceLock = false else onBack()
   }
@@ -341,13 +342,14 @@ fun PlayerScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text("BRIGHTNESS", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
               Slider(
-                value = uiState.preferences.playerBrightness,
-                onValueChange = viewModel::setPlayerBrightness,
+                value = brightnessDraft,
+                onValueChange = { brightnessDraft = it },
+                onValueChangeFinished = { viewModel.setPlayerBrightness(brightnessDraft) },
                 valueRange = 0.05f..1.0f,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 enabled = current != null && uiState.preferences.rememberBrightness,
               )
-              Text("${(uiState.preferences.playerBrightness * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+              Text("${(brightnessDraft * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text("VOL", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
