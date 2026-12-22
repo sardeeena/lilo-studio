@@ -117,9 +117,13 @@ fun PlayerScreen(
   val playerWindow = remember(context) { context.findActivity()?.window }
   val originalWindowBrightness = remember(playerWindow) { playerWindow?.attributes?.screenBrightness ?: -1f }
   SideEffect {
-    if (uiState.preferences.rememberBrightness && playerWindow != null) {
+    if (playerWindow != null) {
       playerWindow.attributes = playerWindow.attributes.apply {
-        screenBrightness = uiState.preferences.playerBrightness.coerceIn(0.05f, 1.0f)
+        screenBrightness = if (uiState.preferences.rememberBrightness) {
+          uiState.preferences.playerBrightness.coerceIn(0.05f, 1.0f)
+        } else {
+          originalWindowBrightness
+        }
       }
     }
   }
@@ -637,6 +641,10 @@ fun PlayerScreen(
         TextButton(
           onClick = {
             viewModel.mediaPlayer?.let { player ->
+              player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .build()
+              if (!uiState.preferences.subtitlesEnabled) viewModel.setSubtitlesEnabled(true)
               TrackSelectionDialogBuilder(context, "Subtitles", player, C.TRACK_TYPE_TEXT).build().show()
             }
           },
