@@ -98,6 +98,7 @@ fun LyricsStage(
   val activeIndex = timedLines.indexOfLast { (it.timeMs ?: Long.MAX_VALUE) <= positionMs }
   val listState = rememberLazyListState()
   var readingMode by remember(mediaId) { mutableStateOf(false) }
+  var readingControlsVisible by remember(mediaId) { mutableStateOf(true) }
   var autoScroll by remember(mediaId) { mutableStateOf(false) }
   var scrollSpeed by remember { mutableStateOf(preferences.getFloat("reading_speed", 0.6f).coerceIn(0.1f, 3f)) }
   var fontSizeSp by remember { mutableStateOf(preferences.getInt("reading_font_size", 20).coerceIn(12, 40)) }
@@ -256,7 +257,7 @@ fun LyricsStage(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp))
             }
           }
-            if (readingMode) {
+            if (readingMode && readingControlsVisible) {
               Surface(
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 4.dp).width(216.dp),
                 shape = RoundedCornerShape(14.dp),
@@ -268,6 +269,9 @@ fun LyricsStage(
                   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("READING", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.9f))
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                      TextButton(onClick = { readingControlsVisible = false }) {
+                        Text("HIDE", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                      }
                       TextButton(onClick = { autoScroll = !autoScroll }) {
                         Text(if (autoScroll) "PAUSE" else "PLAY", color = Color.White, style = MaterialTheme.typography.labelSmall)
                       }
@@ -304,6 +308,21 @@ fun LyricsStage(
                     valueRange = 12f..40f,
                     steps = 27,
                   )
+                }
+              }
+            } else if (readingMode) {
+              Surface(
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 4.dp),
+                shape = RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.42f),
+                contentColor = Color.White,
+                tonalElevation = 0.dp,
+              ) {
+                TextButton(
+                  onClick = { readingControlsVisible = true },
+                  modifier = Modifier.padding(horizontal = 4.dp),
+                ) {
+                  Text("CONTROLS", color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
               }
             }
