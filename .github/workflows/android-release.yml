@@ -20,6 +20,41 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag and Android version metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag_version="${GITHUB_REF_NAME#v}"
+          gradle_version="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
+          gradle_code="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts | head -n1)"
+
+          if [[ -z "${gradle_version}" || -z "${gradle_code}" ]]; then
+            echo "::error::Could not read versionName/versionCode from app/build.gradle.kts."
+            exit 1
+          fi
+          if [[ "${tag_version}" != "${gradle_version}" ]]; then
+            echo "::error::Release tag v${tag_version} does not match Gradle versionName ${gradle_version}."
+            exit 1
+          fi
+
+          previous_tag="$(git tag --list 'v*' --sort=-version:refname | grep -Fxv "${GITHUB_REF_NAME}" | head -n1 || true)"
+          if [[ -n "${previous_tag}" ]]; then
+            git show "${previous_tag}:app/build.gradle.kts" > "${RUNNER_TEMP}/previous-build.gradle.kts"
+            previous_code="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' "${RUNNER_TEMP}/previous-build.gradle.kts" | head -n1)"
+            if [[ -z "${previous_code}" ]]; then
+              echo "::error::Could not read versionCode from previous release tag ${previous_tag}."
+              exit 1
+            fi
+            if (( gradle_code <= previous_code )); then
+              echo "::error::versionCode ${gradle_code} must be greater than ${previous_tag}'s versionCode ${previous_code}."
+              exit 1
+            fi
+          fi
+
+          echo "Validated tag v${tag_version}, versionName ${gradle_version}, versionCode ${gradle_code}."
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
