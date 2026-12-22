@@ -57,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -113,6 +114,24 @@ fun PlayerScreen(
   }
   val hostView = LocalView.current
   val context = LocalContext.current
+  val playerWindow = remember(context) { context.findActivity()?.window }
+  val originalWindowBrightness = remember(playerWindow) { playerWindow?.attributes?.screenBrightness ?: -1f }
+  SideEffect {
+    if (uiState.preferences.rememberBrightness && playerWindow != null) {
+      playerWindow.attributes = playerWindow.attributes.apply {
+        screenBrightness = uiState.preferences.playerBrightness.coerceIn(0.05f, 1.0f)
+      }
+    }
+  }
+  DisposableEffect(playerWindow) {
+    onDispose {
+      if (playerWindow != null) {
+        playerWindow.attributes = playerWindow.attributes.apply {
+          screenBrightness = originalWindowBrightness
+        }
+      }
+    }
+  }
   DisposableEffect(hostView, performanceLock) {
     hostView.keepScreenOn = performanceLock
     onDispose { hostView.keepScreenOn = false }
@@ -313,6 +332,17 @@ fun PlayerScreen(
               IconButton(onClick = { showVideoAudioPanel = false }, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Filled.Close, contentDescription = "Close controls", tint = androidx.compose.ui.graphics.Color.White)
               }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text("BRIGHTNESS", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+              Slider(
+                value = uiState.preferences.playerBrightness,
+                onValueChange = viewModel::setPlayerBrightness,
+                valueRange = 0.05f..1.0f,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                enabled = current != null,
+              )
+              Text("${(uiState.preferences.playerBrightness * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text("VOL", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
@@ -797,4 +827,14 @@ private fun PlayerView.applySubtitlePreferences(enabled: Boolean, sizeSp: Int) {
       .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)
       .build()
   }
+}
+
+
+private fun android.content.Context.findActivity(): android.app.Activity? {
+  var current: android.content.Context? = this
+  while (current is android.content.ContextWrapper) {
+    if (current is android.app.Activity) return current
+    current = current.baseContext
+  }
+  return current as? android.app.Activity
 }
