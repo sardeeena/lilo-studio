@@ -43,6 +43,14 @@ The release workflow validates the tag and Gradle version metadata before buildi
 
 The app is designed around local media playback. Imported media remains in Android-managed storage; the app may store library metadata and preferences locally. Review the Android manifest and source before making privacy or network-behavior claims for a particular build.
 
+## Backup and folder access
+
+Lilo Studio stores its library database and preferences locally. Android's document-provider folder grants are separate from ordinary database backup data and may not be restored on every device or transfer path. After restoring or moving the app, open the library folder picker and reconnect any source folders that show as unavailable; the app can then rescan and repair their media access. The app does not copy the underlying media files into its backup.
+
+## Repository safeguards
+
+The Android CI check is named **Compile, test, lint, and assemble**. The repository owner should configure `main` to require pull requests and this check before merging, block force pushes and deletions, and apply the rule to administrators. The connected GitHub integration does not expose repository-administration writes, so this README does not claim those settings are already enforced.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues should be reported privately; see [SECURITY.md](SECURITY.md).
