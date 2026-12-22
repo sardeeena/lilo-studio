@@ -118,8 +118,9 @@ fun PlayerScreen(
   val originalWindowBrightness = remember(playerWindow) { playerWindow?.attributes?.screenBrightness ?: -1f }
   SideEffect {
     if (playerWindow != null) {
+      val isVideoSurface = uiState.currentQueueItem?.media?.mediaType == MediaType.VIDEO
       playerWindow.attributes = playerWindow.attributes.apply {
-        screenBrightness = if (uiState.preferences.rememberBrightness) {
+        screenBrightness = if (isVideoSurface && uiState.preferences.rememberBrightness) {
           uiState.preferences.playerBrightness.coerceIn(0.05f, 1.0f)
         } else {
           originalWindowBrightness
@@ -344,7 +345,7 @@ fun PlayerScreen(
                 onValueChange = viewModel::setPlayerBrightness,
                 valueRange = 0.05f..1.0f,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                enabled = current != null,
+                enabled = current != null && uiState.preferences.rememberBrightness,
               )
               Text("${(uiState.preferences.playerBrightness * 100).toInt()}%", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
             }
