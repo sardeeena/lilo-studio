@@ -11,10 +11,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.annotation.OptIn
@@ -39,6 +42,13 @@ class MainActivity : ComponentActivity() {
       val mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory(container))
       val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
       val context = LocalContext.current
+      DisposableEffect(mainViewModel, this@MainActivity) {
+        val observer = LifecycleEventObserver { _, event ->
+          if (event == Lifecycle.Event.ON_STOP) mainViewModel.onAppBackgrounded()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+      }
       val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
       ) { granted ->
