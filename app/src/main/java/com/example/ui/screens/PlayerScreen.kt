@@ -532,11 +532,13 @@ fun PlayerScreen(
             .inflate(com.example.R.layout.lilo_player_view_texture, null) as PlayerView).apply {
             resizeMode = videoResizeMode
             player = viewModel.mediaPlayer
+            applySubtitlePreferences(uiState.preferences.subtitlesEnabled, uiState.preferences.subtitleFontSizeSp)
           }
           },
           update = { playerView ->
             playerView.player = viewModel.mediaPlayer
             playerView.resizeMode = videoResizeMode
+            playerView.applySubtitlePreferences(uiState.preferences.subtitlesEnabled, uiState.preferences.subtitleFontSizeSp)
           },
           onRelease = { playerView -> playerView.player = null },
           modifier = Modifier.fillMaxSize(),
