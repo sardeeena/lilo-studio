@@ -56,7 +56,7 @@ The app is primarily local-library based, but it is not strictly offline-only in
 ## Android SDK policy
 
 - AGP 9.6.0 supports API 37, but Android 17 / API 37 is still distributed as a preview SDK in the current Android setup documentation and is not available as a stable SDK Manager package. This project therefore stays on the latest stable compile SDK, API 36.1, with the latest stable Build Tools 37.0.0 explicitly pinned.
-- Target SDK remains API 36. Android 17 introduces target-gated background-audio behavior changes and stricter large-screen adaptive requirements. Lilo's background audio and video PiP are core behaviors; changing target SDK is a runtime behavior migration, not a safe dependency-only bump. Raise target SDK to 37 only after Android 17 reaches stable SDK availability and dedicated physical-device regression testing, especially background audio, media-session foreground-service behavior, PiP, orientation, and resizability.
+- Target SDK remains API 36. Android 17 background-audio hardening applies to all apps running on Android 17: background audio interactions require a visible activity or a non-short foreground service. Apps targeting API 37 have the additional while-in-use capability requirement. Android recommends Media3 `MediaSessionService` for background playback; Lilo already uses it and declares `foregroundServiceType=mediaPlayback`. Still, verify that playback starts from a visible user action and that the service remains foreground while playing. Android 17 also ignores orientation/resizability restrictions on large displays for apps targeting API 37. Raise target SDK to 37 only after Android 17 reaches stable SDK availability and dedicated physical-device regression testing, especially background audio, media-session foreground-service behavior, PiP, orientation, and tablet/foldable resizing.
 - Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
 - CI and release workflows install Android SDK Platform 36.1 and Build Tools 37.0.0. AGP 9.6.0 requires Build Tools 37.0.0; this tool package is stable even though the API 37 platform package remains preview. JDK 21 remains in CI; it exceeds AGP's JDK 17 minimum.
 
@@ -77,6 +77,7 @@ The app is primarily local-library based, but it is not strictly offline-only in
 - [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html)
 - [Gradle build security best practices](https://docs.gradle.org/current/userguide/best_practices_security.html)
 - [Android 17 setup and SDK](https://developer.android.com/about/versions/17/setup-sdk)
-- [Android 17 background-audio and platform changes](https://developer.android.com/blog/posts/android-17-is-here)
+- [Android 17 background-audio hardening](https://developer.android.com/about/versions/17/changes/bg-audio)
+- [Android 17 large-screen orientation and resizability changes](https://developer.android.com/about/versions/17/changes/ff-restrictions-ignored)
 - [WorkManager release notes](https://developer.android.com/jetpack/androidx/releases/work)
 - [yt-dlp-android upstream documentation](https://github.com/ffmpegkit-maintained/yt-dlp-android)
