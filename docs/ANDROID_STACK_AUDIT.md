@@ -33,7 +33,7 @@ The app is primarily local-library based, but it is not strictly offline-only in
 | Component | Previous | Selected stable version | Reason |
 |---|---:|---:|---|
 | Android Gradle Plugin | 9.5.3 | 9.5.3 | Latest stable release. AGP 9.6.0 is still a release candidate, so it is not used in this production upgrade. |
-| Gradle wrapper | 9.9.4 | 9.9.4 | Latest stable release; already current and satisfies AGP 9.6.0. |
+| Gradle wrapper | 9.9.4 | 9.9.4 | Latest stable release; already current and exceeds AGP 9.5.3's minimum Gradle version. |
 | Kotlin / Compose compiler plugin | 2.4.21 | 2.5.0 | Latest stable Kotlin; Compose compiler plugin must track Kotlin. |
 | KSP | 2.3.14 | 2.3.16 | Latest stable KSP; KSP 2.3.x is no longer tied to a Kotlin version and recent release includes AGP built-in Kotlin fixes. |
 | Compose BOM | 2024.09.00 | 2026.07.00 | Latest stable Compose BOM compatible with stable SDK 36.1; provides Compose UI 1.11.4. Newer stable Compose releases require API 37/37.1 preview SDKs, so they are intentionally not selected for this production build. |
