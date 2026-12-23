@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
     isInPipMode = isInPictureInPictureMode
   }
 
+  @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
   private fun buildPipParams(): PictureInPictureParams {
     val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(videoPlayingForPip)
