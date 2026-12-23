@@ -36,11 +36,11 @@ The app is primarily local-library based, but it is not strictly offline-only in
 | Gradle wrapper | 9.9.4 | 9.9.4 | Latest stable release; already current and exceeds AGP 9.5.3's minimum Gradle version. |
 | Kotlin / Compose compiler plugin | 2.4.21 | 2.5.0 | Latest stable Kotlin; Compose compiler plugin must track Kotlin. |
 | KSP | 2.3.14 | 2.3.16 | Latest stable KSP; KSP 2.3.x is no longer tied to a Kotlin version and recent release includes AGP built-in Kotlin fixes. |
-| Compose BOM | 2024.09.00 | 2026.06.01 | Latest stable Compose BOM compatible with stable SDK 36.1; provides Compose UI 1.11.4. Newer stable Compose releases require API 37/37.1 preview SDKs, so they are intentionally not selected for this production build. |
-| AndroidX Core / Core-KTX | 1.18.0 | 1.19.1 | Latest stable release compatible with compileSdk 36.1. Core 1.20.0 requires API 37. |
-| Lifecycle Runtime / ViewModel Compose | 2.8.7 | 2.10.0 | Latest stable release compatible with compileSdk 36.1. Lifecycle 2.11.1 requires API 37 for the Compose artifacts. |
+| Compose BOM | 2024.09.00 | 2026.06.01 | Latest stable Compose BOM selected for the Android 17 API 37 build; provides Compose UI 1.11.4. |
+| AndroidX Core / Core-KTX | 1.18.0 | 1.19.1 | Latest stable release selected; Core 1.19.1 requires API 37 and is now supported by compileSdk 37. |
+| Lifecycle Runtime / ViewModel Compose | 2.8.7 | 2.10.0 | Latest stable Lifecycle release selected for the dependency set; compileSdk 37 supports API 37 requirements. |
 | Activity Compose | 1.10.1 | 1.13.1 | Latest stable Activity artifacts. |
-| Navigation Compose | 2.8.9 | 2.9.8 | Latest stable Navigation release compatible with compileSdk 36.1. Navigation 2.10.x requires API 37 for navigation-compose. |
+| Navigation Compose | 2.8.9 | 2.9.8 | Latest stable Navigation release selected; compileSdk 37 supports API 37 requirements. |
 | Room runtime / KTX / compiler | 2.8.5 / 2.7.0 / 2.8.5 | 2.8.5 across all | Aligns every Room artifact to the current stable release. |
 | DataStore Preferences | 1.1.7 | 1.3.0 | Latest stable DataStore. |
 | WorkManager | 2.10.5 | 2.12.0 | Latest stable; minimum SDK is API 24, matching this app. |
@@ -55,12 +55,11 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 ## Android SDK policy
 
-- **AAR metadata compatibility is enforced by CI.** The initial upgrade run exposed five libraries that required API 37 while the app compiles against stable API 36.1: Navigation Compose 2.10.2, Core/Core-KTX 1.20.0, Lifecycle ViewModel Compose 2.11.1, and Lifecycle Runtime Compose 2.11.1. The catalog has been corrected to Core 1.19.1, Lifecycle 2.10.0, and Navigation 2.9.8. These are the latest stable releases that remain compatible with the selected stable compile SDK; the newer stable releases are intentionally deferred until the stable API 37 SDK is available.
-
-- AGP 9.5.3 is the latest stable AGP release; AGP 9.6.0 is still a release candidate. AGP 9.5.3 supports up to API 37, but Android 17 / API 37 is still distributed as a preview SDK in the current Android setup documentation and is not available as a stable SDK Manager platform package. This project therefore stays on the latest stable compile SDK, API 36.1, with the latest stable Build Tools 37.0.0 explicitly pinned.
-- Target SDK remains API 36. Android 17 background-audio hardening applies to all apps running on Android 17: background audio interactions require a visible activity or a non-short foreground service. Apps targeting API 37 have the additional while-in-use capability requirement. Android recommends Media3 `MediaSessionService` for background playback; Lilo already uses it and declares `foregroundServiceType=mediaPlayback`. Still, verify that playback starts from a visible user action and that the service remains foreground while playing. Android 17 also ignores orientation/resizability restrictions on large displays for apps targeting API 37. Raise target SDK to 37 only after Android 17 reaches stable SDK availability and dedicated physical-device regression testing, especially background audio, media-session foreground-service behavior, PiP, orientation, and tablet/foldable resizing.
+- **AAR metadata compatibility is enforced by CI.** The first dependency-upgrade run exposed AndroidX artifacts requiring API 37. The first compatibility correction lowered Core to 1.19.1, but the next CI run proved that Core 1.19.1 itself also requires API 37. Rather than downgrading the AndroidX stack unnecessarily, this PR now compiles against the released Android 17 / API 37 SDK.
+- Compile SDK is API 37; target SDK remains API 36. This separates access to newer compile-time APIs and library metadata from opting the app into API 37 target-level behavior changes. The Android 17 platform is released; it is no longer treated as preview. Build Tools 37.0.0 remains explicitly pinned.
+- Target SDK remains API 36 until Android 17 background-audio, media-session foreground-service, PiP, orientation, and large-screen behavior have been regression-tested on supported physical devices. Android 17 background-audio hardening applies to all apps running on Android 17; apps targeting API 37 have additional while-in-use capability requirements. Lilo uses Media3 `MediaSessionService` and declares `foregroundServiceType=mediaPlayback`; verify playback starts from a visible user action and the service remains foreground while playing. Android 17 also ignores orientation/resizability restrictions on large displays for apps targeting API 37.
 - Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
-- CI and release workflows install Android SDK Platform 36.1 and Build Tools 37.0.0. Build Tools 37.0.0 is a stable tool package even though the API 37 platform package remains preview. CI uses JDK 25 (the current LTS); Gradle 9.9.4 supports running on JDK 25, and AGP 9.5.3 requires JDK 17 or newer.
+- CI and release workflows install Android SDK Platform 37 and Build Tools 37.0.0. CI uses JDK 25; Gradle 9.9.4 supports running on JDK 25, and AGP 9.5.3 requires JDK 17 or newer.
 
 ## Dependency and platform notes
 
