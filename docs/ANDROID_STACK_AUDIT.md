@@ -36,11 +36,11 @@ The app is primarily local-library based, but it is not strictly offline-only in
 | Gradle wrapper | 9.9.4 | 9.9.4 | Latest stable release; already current and exceeds AGP 9.5.3's minimum Gradle version. |
 | Kotlin / Compose compiler plugin | 2.4.21 | 2.5.0 | Latest stable Kotlin; Compose compiler plugin must track Kotlin. |
 | KSP | 2.3.14 | 2.3.16 | Latest stable KSP; KSP 2.3.x is no longer tied to a Kotlin version and recent release includes AGP built-in Kotlin fixes. |
-| Compose BOM | 2024.09.00 | 2026.06.01 | Latest stable Compose BOM selected for the Android 17 API 37 build; provides Compose UI 1.11.4. |
-| AndroidX Core / Core-KTX | 1.18.0 | 1.19.1 | Latest stable release; requires compileSdk API 37, which this branch now uses. |
-| Lifecycle Runtime / ViewModel Compose | 2.8.7 | 2.10.0 | Latest stable Lifecycle release selected for the dependency set; compileSdk 37 supports API 37 requirements. |
+| Compose BOM | 2024.09.00 | 2026.06.01 | Latest stable Compose BOM compatible with stable SDK 36.1; provides Compose UI 1.11.4. |
+| AndroidX Core / Core-KTX | 1.18.0 | 1.18.0 | Latest stable release compatible with compileSdk 36.1; Core 1.19.1 requires API 37. |
+| Lifecycle Runtime / ViewModel Compose | 2.8.7 | 2.10.0 | Latest stable Lifecycle release compatible with compileSdk 36.1; Lifecycle 2.11.1 requires API 37 for the Compose artifacts. |
 | Activity Compose | 1.10.1 | 1.13.1 | Latest stable Activity artifacts. |
-| Navigation Compose | 2.8.9 | 2.9.8 | Latest stable Navigation release selected; compileSdk 37 supports API 37 requirements. |
+| Navigation Compose | 2.8.9 | 2.9.8 | Latest stable Navigation release compatible with compileSdk 36.1; Navigation 2.10.x requires API 37 for navigation-compose. |
 | Room runtime / KTX / compiler | 2.8.5 / 2.7.0 / 2.8.5 | 2.8.5 across all | Aligns every Room artifact to the current stable release. |
 | DataStore Preferences | 1.1.7 | 1.3.0 | Latest stable DataStore. |
 | WorkManager | 2.10.5 | 2.12.0 | Latest stable; minimum SDK is API 24, matching this app. |
@@ -55,12 +55,12 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 ## Android SDK policy
 
-- **AAR metadata compatibility is enforced by CI.** The first dependency-upgrade run exposed AndroidX artifacts requiring API 37 while the app compiled against API 36.1. The project now compiles against stable Android 17 / API 37, allowing the latest stable Core, Lifecycle, and Navigation releases without forcing targetSdk 37.
+- **AAR metadata compatibility is enforced by CI.** The first dependency-upgrade run exposed AndroidX artifacts requiring API 37 while the app compiled against API 36.1. The catalog now uses Core 1.18.0, Lifecycle 2.10.0, and Navigation 2.9.8. Core 1.19.1 and newer AndroidX releases require API 37, so they are deferred until Android 17 reaches stable SDK availability.
 
-- Compile SDK is API 37.0 (`release(37) { minorApiLevel = 0 }`); target SDK remains API 36. This separates access to newer compile-time APIs and library metadata from opting the app into API 37 target-level behavior changes. Build Tools 37.0.0 remains explicitly pinned.
+- Compile SDK remains stable API 36.1; target SDK remains API 36. Android 17 / API 37 is still listed under the Cinnamon Bun Preview SDK and is intentionally excluded from this production build.
 - Target SDK remains API 36 until Android 17 background-audio, media-session foreground-service, PiP, orientation, and large-screen behavior have been regression-tested on supported physical devices. Android 17 background-audio hardening applies to all apps running on Android 17; apps targeting API 37 have additional while-in-use capability requirements. Lilo uses Media3 `MediaSessionService` and declares `foregroundServiceType=mediaPlayback`; verify playback starts from a visible user action and the service remains foreground while playing. Android 17 also ignores orientation/resizability restrictions on large displays for apps targeting API 37.
 - Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
-- CI and release workflows install Android SDK Platform 37.0 (`platforms;android-37.0`) and Build Tools 37.0.0. The SDK package uses the `.0` suffix; the unsuffixed `platforms;android-37` identifier does not exist. CI uses JDK 25; Gradle 9.9.4 supports running on JDK 25, and AGP 9.5.3 requires JDK 17 or newer.
+- CI and release workflows install Android SDK Platform 36.1 and Build Tools 37.0.0. CI uses JDK 25; Gradle 9.9.4 supports running on JDK 25, and AGP 9.5.3 requires JDK 17 or newer.
 
 ## Dependency and platform notes
 
