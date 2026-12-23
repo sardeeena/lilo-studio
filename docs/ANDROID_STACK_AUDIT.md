@@ -37,7 +37,7 @@ The app is primarily local-library based, but it is not strictly offline-only in
 | Kotlin / Compose compiler plugin | 2.4.21 | 2.5.0 | Latest stable Kotlin; Compose compiler plugin must track Kotlin. |
 | KSP | 2.3.14 | 2.3.16 | Latest stable KSP; KSP 2.3.x is no longer tied to a Kotlin version and recent release includes AGP built-in Kotlin fixes. |
 | Compose BOM | 2024.09.00 | 2026.06.01 | Latest stable Compose BOM selected for the Android 17 API 37 build; provides Compose UI 1.11.4. |
-| AndroidX Core / Core-KTX | 1.18.0 | 1.19.1 | Latest stable release selected; Core 1.19.1 requires API 37 and is now supported by compileSdk 37. |
+| AndroidX Core / Core-KTX | 1.18.0 | 1.19.1 | Latest stable release; requires compileSdk API 37, which this branch now uses. |
 | Lifecycle Runtime / ViewModel Compose | 2.8.7 | 2.10.0 | Latest stable Lifecycle release selected for the dependency set; compileSdk 37 supports API 37 requirements. |
 | Activity Compose | 1.10.1 | 1.13.1 | Latest stable Activity artifacts. |
 | Navigation Compose | 2.8.9 | 2.9.8 | Latest stable Navigation release selected; compileSdk 37 supports API 37 requirements. |
@@ -55,8 +55,9 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 ## Android SDK policy
 
-- **AAR metadata compatibility is enforced by CI.** The first dependency-upgrade run exposed AndroidX artifacts requiring API 37. The first compatibility correction lowered Core to 1.19.1, but the next CI run proved that Core 1.19.1 itself also requires API 37. Rather than downgrading the AndroidX stack unnecessarily, this PR now compiles against the released Android 17 / API 37 SDK.
-- Compile SDK is API 37; target SDK remains API 36. This separates access to newer compile-time APIs and library metadata from opting the app into API 37 target-level behavior changes. The Android 17 platform is released; it is no longer treated as preview. Build Tools 37.0.0 remains explicitly pinned.
+- **AAR metadata compatibility is enforced by CI.** The first dependency-upgrade run exposed AndroidX artifacts requiring API 37 while the app compiled against API 36.1. The project now compiles against stable Android 17 / API 37, allowing the latest stable Core, Lifecycle, and Navigation releases without forcing targetSdk 37.
+
+- Compile SDK is API 37; target SDK remains API 36. This separates access to newer compile-time APIs and library metadata from opting the app into API 37 target-level behavior changes. Build Tools 37.0.0 remains explicitly pinned.
 - Target SDK remains API 36 until Android 17 background-audio, media-session foreground-service, PiP, orientation, and large-screen behavior have been regression-tested on supported physical devices. Android 17 background-audio hardening applies to all apps running on Android 17; apps targeting API 37 have additional while-in-use capability requirements. Lilo uses Media3 `MediaSessionService` and declares `foregroundServiceType=mediaPlayback`; verify playback starts from a visible user action and the service remains foreground while playing. Android 17 also ignores orientation/resizability restrictions on large displays for apps targeting API 37.
 - Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
 - CI and release workflows install Android SDK Platform 37 and Build Tools 37.0.0. CI uses JDK 25; Gradle 9.9.4 supports running on JDK 25, and AGP 9.5.3 requires JDK 17 or newer.
