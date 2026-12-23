@@ -117,7 +117,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
       shufflePreference = prefs[Keys.SHUFFLE_PREFERENCE] ?: false,
       subtitlesEnabled = prefs[Keys.SUBTITLES_ENABLED] ?: true,
       subtitleFontSizeSp = prefs[Keys.SUBTITLE_FONT_SIZE_SP] ?: 18,
-      backgroundAudioEnabled = prefs[Keys.BACKGROUND_AUDIO_ENABLED] ?: false,
+      backgroundAudioEnabled = prefs[Keys.BACKGROUND_AUDIO_ENABLED] ?: true,
       rememberBrightness = prefs[Keys.REMEMBER_BRIGHTNESS] ?: true,
       playerBrightness = (prefs[Keys.PLAYER_BRIGHTNESS] ?: 0.5f).coerceIn(0.05f, 1.0f),
       autoPlayNext = prefs[Keys.AUTO_PLAY_NEXT] ?: true,
