@@ -68,7 +68,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
 
       - name: Create temporary CI debug keystore
         run: keytool -genkeypair -v -storetype JKS -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
@@ -128,7 +128,7 @@ jobs:
           set -euo pipefail
           test -s app/build/outputs/apk/release/app-release.apk
           test -s app/build/outputs/bundle/release/app-release.aab
-          APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           if [ ! -x "$APKSIGNER" ]; then
             echo "::error::Android apksigner was not found at $APKSIGNER"
             echo "Installed Build Tools:"
