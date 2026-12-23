@@ -36,7 +36,7 @@ class UserPreferencesRepositoryTest {
     assertFalse(defaults.shufflePreference)
     assertTrue(defaults.subtitlesEnabled)
     assertEquals(18, defaults.subtitleFontSizeSp)
-    assertFalse(defaults.backgroundAudioEnabled)
+    assertTrue(defaults.backgroundAudioEnabled)
     assertEquals(0.5f, defaults.playerBrightness)
 
     repo.setThemeMode(ThemeMode.LIGHT)
