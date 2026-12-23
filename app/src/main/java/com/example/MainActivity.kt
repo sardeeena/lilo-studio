@@ -1,6 +1,9 @@
 package com.example
 
 import android.os.Bundle
+import android.content.res.Configuration
+import android.app.PictureInPictureParams
+import android.util.Rational
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -34,6 +37,31 @@ import java.util.concurrent.TimeUnit
 
 @OptIn(markerClass = [UnstableApi::class])
 class MainActivity : ComponentActivity() {
+  @Volatile private var videoPlayingForPip = false
+  var isInPipMode by mutableStateOf(false)
+    private set
+
+  override fun onUserLeaveHint() {
+    super.onUserLeaveHint()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && videoPlayingForPip && !isInPipMode) {
+      enterPictureInPictureMode(buildPipParams())
+    }
+  }
+
+  override fun onPictureInPictureModeChanged(
+    isInPictureInPictureMode: Boolean,
+    newConfig: Configuration,
+  ) {
+    super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+    isInPipMode = isInPictureInPictureMode
+  }
+
+  private fun buildPipParams(): PictureInPictureParams {
+    val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(videoPlayingForPip)
+    return builder.build()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
@@ -42,9 +70,14 @@ class MainActivity : ComponentActivity() {
       val mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory(container))
       val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
       val context = LocalContext.current
+      val isPlayingVideo = uiState.currentQueueItem?.media?.mediaType == com.example.data.local.db.MediaType.VIDEO && uiState.isPlaying
+      SideEffect {
+        videoPlayingForPip = isPlayingVideo
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setPictureInPictureParams(buildPipParams())
+      }
       DisposableEffect(mainViewModel, this@MainActivity) {
         val observer = LifecycleEventObserver { _, event ->
-          if (event == Lifecycle.Event.ON_STOP) mainViewModel.onAppBackgrounded()
+          if (event == Lifecycle.Event.ON_STOP) mainViewModel.onAppBackgrounded(isInPictureInPicture = isInPipMode)
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
