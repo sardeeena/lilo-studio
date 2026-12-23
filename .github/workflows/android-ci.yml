@@ -18,7 +18,7 @@ jobs:
   verify:
     name: Compile, test, lint, and assemble
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,7 +35,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"
 
       - name: Create temporary CI debug keystore
         run: |
@@ -51,9 +51,9 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4; do
-            echo "Gradle verification attempt ${attempt}/3"
+            echo "Gradle verification attempt ${attempt}/4"
             set +e
-            ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest lintDebug assembleDebug 2>&1 | tee /tmp/gradle-verify.log
+            ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug 2>&1 | tee /tmp/gradle-verify.log
             status=${PIPESTATUS[0]}
             set -e
             if [ "${status}" -eq 0 ]; then
