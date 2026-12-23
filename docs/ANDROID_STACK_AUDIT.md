@@ -32,14 +32,14 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 | Component | Previous | Selected stable version | Reason |
 |---|---:|---:|---|
-| Android Gradle Plugin | 9.5.3 | 9.6.0 | Latest stable; supports API 37 and requires Gradle 9.9.3 or newer. |
+| Android Gradle Plugin | 9.5.3 | 9.5.3 | Latest stable release. AGP 9.6.0 is still a release candidate, so it is not used in this production upgrade. |
 | Gradle wrapper | 9.9.4 | 9.9.4 | Latest stable release; already current and satisfies AGP 9.6.0. |
 | Kotlin / Compose compiler plugin | 2.4.21 | 2.5.0 | Latest stable Kotlin; Compose compiler plugin must track Kotlin. |
 | KSP | 2.3.14 | 2.3.16 | Latest stable KSP; KSP 2.3.x is no longer tied to a Kotlin version and recent release includes AGP built-in Kotlin fixes. |
-| Compose BOM | 2024.09.00 | 2026.12.00 | Current stable BOM; keeps Compose artifacts aligned. Material 3 remains on its stable BOM-selected release, not the 1.5.0 beta. |
+| Compose BOM | 2024.09.00 | 2026.12.00 | Current stable BOM; keeps Compose artifacts aligned, including stable Compose UI 1.13.1 and Material 3 1.5.0. |
 | AndroidX Core KTX | 1.18.0 | 1.20.0 | Latest stable Core/Core-KTX. |
 | Lifecycle | 2.8.7 | 2.11.1 | Latest stable Lifecycle artifacts. |
-| Activity Compose | 1.10.1 | 1.13.1 | Latest stable Activity artifacts. |
+| Activity Compose | 1.10.1 | 1.13.0 | Latest stable Activity artifacts. |
 | Navigation Compose | 2.8.9 | 2.10.2 | Latest stable Navigation 2.x. |
 | Room runtime / KTX / compiler | 2.8.5 / 2.7.0 / 2.8.5 | 2.8.5 across all | Aligns every Room artifact to the current stable release. |
 | DataStore Preferences | 1.1.7 | 1.3.0 | Latest stable DataStore. |
@@ -55,10 +55,10 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 ## Android SDK policy
 
-- AGP 9.6.0 supports API 37, but Android 17 / API 37 is still distributed as a preview SDK in the current Android setup documentation and is not available as a stable SDK Manager package. This project therefore stays on the latest stable compile SDK, API 36.1, with the latest stable Build Tools 37.0.0 explicitly pinned.
+- AGP 9.5.3 is the latest stable AGP release; AGP 9.6.0 is still a release candidate. AGP 9.5.3 supports up to API 37, but Android 17 / API 37 is still distributed as a preview SDK in the current Android setup documentation and is not available as a stable SDK Manager platform package. This project therefore stays on the latest stable compile SDK, API 36.1, with the latest stable Build Tools 37.0.0 explicitly pinned.
 - Target SDK remains API 36. Android 17 background-audio hardening applies to all apps running on Android 17: background audio interactions require a visible activity or a non-short foreground service. Apps targeting API 37 have the additional while-in-use capability requirement. Android recommends Media3 `MediaSessionService` for background playback; Lilo already uses it and declares `foregroundServiceType=mediaPlayback`. Still, verify that playback starts from a visible user action and that the service remains foreground while playing. Android 17 also ignores orientation/resizability restrictions on large displays for apps targeting API 37. Raise target SDK to 37 only after Android 17 reaches stable SDK availability and dedicated physical-device regression testing, especially background audio, media-session foreground-service behavior, PiP, orientation, and tablet/foldable resizing.
 - Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
-- CI and release workflows install Android SDK Platform 36.1 and Build Tools 37.0.0. AGP 9.6.0 requires Build Tools 37.0.0; this tool package is stable even though the API 37 platform package remains preview. JDK 21 remains in CI; it exceeds AGP's JDK 17 minimum.
+- CI and release workflows install Android SDK Platform 36.1 and Build Tools 37.0.0. Build Tools 37.0.0 is a stable tool package even though the API 37 platform package remains preview. JDK 21 remains in CI; it exceeds AGP's JDK 17 minimum.
 
 ## Dependency and platform notes
 
@@ -71,7 +71,7 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 - [AndroidX stable releases](https://developer.android.com/jetpack/androidx/versions/stable-channel)
 - [Compose BOM](https://developer.android.com/develop/ui/compose/bom)
-- [Android Gradle Plugin 9.6.0 release notes](https://developer.android.com/build/releases/agp-9-6-0-release-notes)
+- [Android Gradle Plugin release notes](https://developer.android.com/build/releases/gradle-plugin) (9.5.3 stable; 9.6.0 release candidate)
 - [Kotlin releases](https://kotlinlang.org/releases.html)
 - [KSP releases](https://github.com/google/ksp/releases)
 - [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html)
