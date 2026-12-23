@@ -57,10 +57,10 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 - **AAR metadata compatibility is enforced by CI.** The first dependency-upgrade run exposed AndroidX artifacts requiring API 37 while the app compiled against API 36.1. The project now compiles against stable Android 17 / API 37, allowing the latest stable Core, Lifecycle, and Navigation releases without forcing targetSdk 37.
 
-- Compile SDK is API 37; target SDK remains API 36. This separates access to newer compile-time APIs and library metadata from opting the app into API 37 target-level behavior changes. Build Tools 37.0.0 remains explicitly pinned.
+- Compile SDK is API 37.0 (`release(37) { minorApiLevel = 0 }`); target SDK remains API 36. This separates access to newer compile-time APIs and library metadata from opting the app into API 37 target-level behavior changes. Build Tools 37.0.0 remains explicitly pinned.
 - Target SDK remains API 36 until Android 17 background-audio, media-session foreground-service, PiP, orientation, and large-screen behavior have been regression-tested on supported physical devices. Android 17 background-audio hardening applies to all apps running on Android 17; apps targeting API 37 have additional while-in-use capability requirements. Lilo uses Media3 `MediaSessionService` and declares `foregroundServiceType=mediaPlayback`; verify playback starts from a visible user action and the service remains foreground while playing. Android 17 also ignores orientation/resizability restrictions on large displays for apps targeting API 37.
 - Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
-- CI and release workflows install Android SDK Platform 37 and Build Tools 37.0.0. CI uses JDK 25; Gradle 9.9.4 supports running on JDK 25, and AGP 9.5.3 requires JDK 17 or newer.
+- CI and release workflows install Android SDK Platform 37.0 (`platforms;android-37.0`) and Build Tools 37.0.0. The SDK package uses the `.0` suffix; the unsuffixed `platforms;android-37` identifier does not exist. CI uses JDK 25; Gradle 9.9.4 supports running on JDK 25, and AGP 9.5.3 requires JDK 17 or newer.
 
 ## Dependency and platform notes
 
