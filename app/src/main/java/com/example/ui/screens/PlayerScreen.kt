@@ -115,6 +115,7 @@ fun PlayerScreen(
   }
   val hostView = LocalView.current
   val context = LocalContext.current
+  val isPipMode = (context.findActivity() as? com.example.MainActivity)?.isInPipMode == true
   val playerWindow = remember(context) { context.findActivity()?.window }
   val originalWindowBrightness = remember(playerWindow) { playerWindow?.attributes?.screenBrightness ?: -1f }
   SideEffect {
@@ -236,7 +237,7 @@ fun PlayerScreen(
         onRelease = { playerView -> playerView.player = null },
         modifier = Modifier.fillMaxSize(),
       )
-      Row(
+      if (!isPipMode) Row(
         modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -259,7 +260,7 @@ fun PlayerScreen(
           Icon(Icons.Filled.Close, contentDescription = "Close player", tint = androidx.compose.ui.graphics.Color.White)
         }
       }
-      Column(
+      if (!isPipMode) Column(
         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
           .background(
             Brush.verticalGradient(
@@ -317,7 +318,7 @@ fun PlayerScreen(
         }
 
       }
-      if (showVideoAudioPanel) {
+      if (!isPipMode && showVideoAudioPanel) {
         Surface(
           modifier = Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 16.dp).width(300.dp),
           shape = RoundedCornerShape(18.dp),
