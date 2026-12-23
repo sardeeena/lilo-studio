@@ -49,6 +49,7 @@ This document records the stable versions checked against the official AndroidX,
 - [Kotlin releases](https://kotlinlang.org/releases.html)
 - [KSP releases](https://github.com/google/ksp/releases)
 - [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html)
+- [Gradle build security best practices](https://docs.gradle.org/current/userguide/best_practices_security.html)
 - [Android 17 setup and SDK](https://developer.android.com/about/versions/17/setup-sdk)
 - [Android 17 background-audio and platform changes](https://developer.android.com/blog/posts/android-17-is-here)
 - [WorkManager release notes](https://developer.android.com/jetpack/androidx/releases/work)
