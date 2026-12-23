@@ -897,12 +897,15 @@ class MainViewModel(
   }
 
   /** Apply the background-audio preference when the activity leaves the foreground. */
-  fun onAppBackgrounded() {
+  fun onAppBackgrounded(isInPictureInPicture: Boolean = false) {
     val state = uiState.value
     val current = state.currentQueueItem?.media
     val keepAudio = state.preferences.backgroundAudioEnabled &&
       current?.mediaType == MediaType.AUDIO
-    if (!keepAudio) playbackController.pause()
+    // Video may continue outside the activity only in Android PiP.
+    val keepVideoInPictureInPicture = isInPictureInPicture &&
+      current?.mediaType == MediaType.VIDEO && state.isPlaying
+    if (!keepAudio && !keepVideoInPictureInPicture) playbackController.pause()
   }
 
   fun setRememberBrightness(enabled: Boolean) {
