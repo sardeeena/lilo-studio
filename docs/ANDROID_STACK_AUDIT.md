@@ -29,10 +29,10 @@ This document records the stable versions checked against the official AndroidX,
 
 ## Android SDK policy
 
-- Compile SDK is raised to API 37 so the project compiles against the current Android 17 SDK.
-- Target SDK deliberately remains API 36 for this upgrade. Android 17 introduces target-gated background-audio behavior changes and stricter large-screen adaptive requirements. Lilo's background audio and video PiP are core behaviors; changing target SDK is a runtime behavior migration, not a safe dependency-only bump. Raise target SDK to 37 only after dedicated Android 17 physical-device regression testing, especially background audio, media-session foreground-service behavior, PiP, orientation, and resizability.
+- AGP 9.6.0 supports API 37, but Android 17 / API 37 is still distributed as a preview SDK in the current Android setup documentation and is not available as a stable SDK Manager package. This project therefore stays on the latest stable compile SDK, API 36.1, with Build Tools 36.0.0 explicitly pinned.
+- Target SDK remains API 36. Android 17 introduces target-gated background-audio behavior changes and stricter large-screen adaptive requirements. Lilo's background audio and video PiP are core behaviors; changing target SDK is a runtime behavior migration, not a safe dependency-only bump. Raise target SDK to 37 only after Android 17 reaches stable SDK availability and dedicated physical-device regression testing, especially background audio, media-session foreground-service behavior, PiP, orientation, and resizability.
 - Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
-- CI and release workflows install Android SDK Platform 37 and Build Tools 37.0.0. JDK 21 remains in CI; it exceeds AGP's JDK 17 minimum.
+- CI and release workflows install Android SDK Platform 36.1 and Build Tools 36.0.0. JDK 21 remains in CI; it exceeds AGP's JDK 17 minimum.
 
 ## Dependency and platform notes
 
