@@ -2,6 +2,32 @@
 
 This document records the stable versions checked against the official AndroidX, Kotlin, Gradle, Android Gradle Plugin, and upstream project release documentation on 24 December 2026.
 
+## Application technology inventory
+
+The source-tree review covered every Kotlin source file under `app/src/main` and the unit/instrumented test sources.
+
+| Area | What the app actually uses |
+|---|---|
+| UI | Jetpack Compose UI/Foundation, Material 3, Material icons, Activity Compose, Navigation Compose, AndroidView interop for Media3 PlayerView. |
+| Lifecycle | Lifecycle-aware Compose state collection, ViewModels, ViewModel scope, Activity lifecycle callbacks. |
+| Local database | Room over Android SQLite, entities/DAOs/relations/type converters, explicit migrations, KSP-generated database code. |
+| Preferences | Preferences DataStore and Kotlin Flow. |
+| Playback | Media3 ExoPlayer, MediaSessionService, MediaController, PlayerView, Android audio focus/noisy-route handling, platform Equalizer effect. |
+| Local media access | Storage Access Framework / DocumentsContract, content URIs, MediaStore, MediaMetadataRetriever, bitmap thumbnails. |
+| Background work | WorkManager CoroutineWorker for optional reminder notifications; Android notification channels and notification permission handling. |
+| Concurrency | kotlinx.coroutines (dispatchers, structured concurrency, flows, mutexes, cancellation). |
+| Downloader | yt-dlp-android 2.0.2, embedding CPython 3.13 and native runtime binaries for its supported ABIs. |
+| Lyrics | Direct HTTP/JSON access using platform `HttpURLConnection` and `org.json`, plus document-picker import for local lyrics. |
+| Tests | JUnit 4, AndroidX Test Core/Runner/JUnit, Espresso, Compose UI test APIs, and Robolectric. |
+| Build | Gradle Kotlin DSL, version catalog, AGP, Kotlin Compose compiler plugin, KSP, GitHub Actions CI/release workflows. |
+
+### Network and permission observations
+
+The app is primarily local-library based, but it is not strictly offline-only in its current source:
+- The manifest declares `INTERNET`; the downloader uses yt-dlp for online media downloads and the lyrics UI performs HTTP requests for lyrics lookup.
+- Playback and library storage use Android content URIs and local media APIs.
+- The manifest also declares foreground media playback, wake lock, audio settings modification, and notification permissions. No Firebase SDK or analytics dependency appears in the reviewed Gradle dependency declarations or source imports.
+
 ## Version decisions
 
 | Component | Previous | Selected stable version | Reason |
