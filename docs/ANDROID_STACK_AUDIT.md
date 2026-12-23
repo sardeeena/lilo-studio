@@ -36,10 +36,10 @@ The app is primarily local-library based, but it is not strictly offline-only in
 | Gradle wrapper | 9.9.4 | 9.9.4 | Latest stable release; already current and satisfies AGP 9.6.0. |
 | Kotlin / Compose compiler plugin | 2.4.21 | 2.5.0 | Latest stable Kotlin; Compose compiler plugin must track Kotlin. |
 | KSP | 2.3.14 | 2.3.16 | Latest stable KSP; KSP 2.3.x is no longer tied to a Kotlin version and recent release includes AGP built-in Kotlin fixes. |
-| Compose BOM | 2024.09.00 | 2026.12.00 | Current stable BOM; keeps Compose artifacts aligned, including stable Compose UI 1.13.1 and Material 3 1.5.0. |
+| Compose BOM | 2024.09.00 | 2026.07.00 | Latest stable Compose BOM compatible with stable SDK 36.1; provides Compose UI 1.11.4. Newer stable Compose releases require API 37/37.1 preview SDKs, so they are intentionally not selected for this production build. |
 | AndroidX Core KTX | 1.18.0 | 1.20.0 | Latest stable Core/Core-KTX. |
 | Lifecycle | 2.8.7 | 2.11.1 | Latest stable Lifecycle artifacts. |
-| Activity Compose | 1.10.1 | 1.13.0 | Latest stable Activity artifacts. |
+| Activity Compose | 1.10.1 | 1.13.1 | Latest stable Activity artifacts. |
 | Navigation Compose | 2.8.9 | 2.10.2 | Latest stable Navigation 2.x. |
 | Room runtime / KTX / compiler | 2.8.5 / 2.7.0 / 2.8.5 | 2.8.5 across all | Aligns every Room artifact to the current stable release. |
 | DataStore Preferences | 1.1.7 | 1.3.0 | Latest stable DataStore. |
@@ -71,6 +71,7 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 - [AndroidX stable releases](https://developer.android.com/jetpack/androidx/versions/stable-channel)
 - [Compose BOM](https://developer.android.com/develop/ui/compose/bom)
+- [Compose compiler and SDK compatibility](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler) (Compose 1.12+ requires API 37; 1.13 requires API 37.1)
 - [Android Gradle Plugin release notes](https://developer.android.com/build/releases/gradle-plugin) (9.5.3 stable; 9.6.0 release candidate)
 - [Kotlin releases](https://kotlinlang.org/releases.html)
 - [KSP releases](https://github.com/google/ksp/releases)
