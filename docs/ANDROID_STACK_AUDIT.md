@@ -58,7 +58,7 @@ The app is primarily local-library based, but it is not strictly offline-only in
 - AGP 9.5.3 is the latest stable AGP release; AGP 9.6.0 is still a release candidate. AGP 9.5.3 supports up to API 37, but Android 17 / API 37 is still distributed as a preview SDK in the current Android setup documentation and is not available as a stable SDK Manager platform package. This project therefore stays on the latest stable compile SDK, API 36.1, with the latest stable Build Tools 37.0.0 explicitly pinned.
 - Target SDK remains API 36. Android 17 background-audio hardening applies to all apps running on Android 17: background audio interactions require a visible activity or a non-short foreground service. Apps targeting API 37 have the additional while-in-use capability requirement. Android recommends Media3 `MediaSessionService` for background playback; Lilo already uses it and declares `foregroundServiceType=mediaPlayback`. Still, verify that playback starts from a visible user action and that the service remains foreground while playing. Android 17 also ignores orientation/resizability restrictions on large displays for apps targeting API 37. Raise target SDK to 37 only after Android 17 reaches stable SDK availability and dedicated physical-device regression testing, especially background audio, media-session foreground-service behavior, PiP, orientation, and tablet/foldable resizing.
 - Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
-- CI and release workflows install Android SDK Platform 36.1 and Build Tools 37.0.0. Build Tools 37.0.0 is a stable tool package even though the API 37 platform package remains preview. JDK 21 remains in CI; it exceeds AGP's JDK 17 minimum.
+- CI and release workflows install Android SDK Platform 36.1 and Build Tools 37.0.0. Build Tools 37.0.0 is a stable tool package even though the API 37 platform package remains preview. CI uses JDK 25 (the current LTS); Gradle 9.9.4 supports running on JDK 25, and AGP 9.5.3 requires JDK 17 or newer.
 
 ## Dependency and platform notes
 
@@ -78,7 +78,7 @@ The app is primarily local-library based, but it is not strictly offline-only in
 - [Android Gradle Plugin release notes](https://developer.android.com/build/releases/gradle-plugin) (9.5.3 stable; 9.6.0 release candidate)
 - [Kotlin releases](https://kotlinlang.org/releases.html)
 - [KSP releases](https://github.com/google/ksp/releases)
-- [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html)
+- [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html) (Gradle 9.9.4 supports JDK 25)
 - [Gradle build security best practices](https://docs.gradle.org/current/userguide/best_practices_security.html)
 - [Android 17 setup and SDK](https://developer.android.com/about/versions/17/setup-sdk)
 - [Android 17 background-audio hardening](https://developer.android.com/about/versions/17/changes/bg-audio)
