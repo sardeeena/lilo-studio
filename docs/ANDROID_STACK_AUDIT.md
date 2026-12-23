@@ -62,6 +62,9 @@ The app is primarily local-library based, but it is not strictly offline-only in
 
 ## Dependency and platform notes
 
+- Gradle configuration cache was explicitly tested and is currently disabled: AGP 9.5.3's internal `ProcessNavigationXmlTask` fails to serialize a `DefaultConfigurableFileCollection` under Gradle 9.9.4. CI now keeps configuration cache off so normal builds are reliable; re-enable it after a stable AGP release fixes the task. Gradle build caching and parallel execution remain enabled.
+- Room 2.8.5 documents the Room Gradle Plugin as the preferred way to make schema exports reproducible/cacheable. This project currently stores its versioned schema history under `app/schemas/com.example.data.local.db.LiloDatabase/`; switching to the plugin would change the per-variant schema layout, so it is recorded as a follow-up migration rather than silently relocating database history in this dependency PR.
+
 - WorkManager's Kotlin/coroutine APIs were moved into `work-runtime`; the separate `work-runtime-ktx` artifact is empty in modern WorkManager. The app now depends on `work-runtime` directly.
 - The yt-dlp Android dependency embeds Python and native code. Its upstream documentation currently lists only `arm64-v8a` and `x86_64`; 32-bit `armeabi-v7a` devices are not supported by that downloader dependency. The dependency is kept because it is already the latest stable release and changing it would alter the downloader implementation.
 - R8/minification remains disabled intentionally. The downloader bundle uses Python/native and reflective entry points; minification should only be enabled after release APK testing on real devices, including downloader and playback regression checks.
