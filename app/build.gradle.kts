@@ -6,7 +6,7 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk = 37
+  compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
     applicationId = "com.lilostudio.player"
@@ -66,6 +66,9 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all { testTask ->
+        // Robolectric downloads the Android framework jar at test runtime.
+        // Use Maven Central's canonical endpoint instead of repo1.maven.org,
+        // which is intermittently unavailable in GitHub-hosted runners.
         testTask.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
       }
     }
@@ -82,8 +85,11 @@ ksp {
   arg("room.generateKotlin", "true")
 }
 
+// Some unused dependencies are commented out below instead of being removed.
+// This makes it easy to add them back in the future.
 dependencies {
   implementation("androidx.work:work-runtime-ktx:2.10.5")
+  // On-device YouTube/site extraction. Bundles Python + yt-dlp (~60–80 MB).
   implementation("dev.ffmpegkit-maintained:yt-dlp-android:2.0.2")
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
@@ -104,8 +110,10 @@ dependencies {
   implementation(libs.androidx.media3.ui)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
+
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
+  // implementation(libs.play.services.location)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
