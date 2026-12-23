@@ -6,11 +6,14 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk = 37
 
   defaultConfig {
     applicationId = "com.lilostudio.player"
     minSdk = 24
+    // Keep targetSdk at 36 until Android 17 background-audio and large-screen
+    // behavior have been explicitly exercised on supported physical devices.
+    compileSdkVersion = 37
     targetSdk = 36
     versionCode = 16
     versionName = "1.0.20"
@@ -85,10 +88,8 @@ ksp {
   arg("room.generateKotlin", "true")
 }
 
-// Some unused dependencies are commented out below instead of being removed.
-// This makes it easy to add them back in the future.
 dependencies {
-  implementation("androidx.work:work-runtime-ktx:2.10.5")
+  implementation(libs.androidx.work.runtime)
   // On-device YouTube/site extraction. Bundles Python + yt-dlp (~60–80 MB).
   implementation("dev.ffmpegkit-maintained:yt-dlp-android:2.0.2")
   implementation(platform(libs.androidx.compose.bom))
@@ -113,7 +114,6 @@ dependencies {
 
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
-  // implementation(libs.play.services.location)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
