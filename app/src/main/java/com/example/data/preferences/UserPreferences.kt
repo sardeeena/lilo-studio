@@ -16,7 +16,7 @@ data class UserPreferences(
   val shufflePreference: Boolean = false,
   val subtitlesEnabled: Boolean = true,
   val subtitleFontSizeSp: Int = 18,
-  val backgroundAudioEnabled: Boolean = false,
+  val backgroundAudioEnabled: Boolean = true,
   val rememberBrightness: Boolean = true,
   val playerBrightness: Float = 0.5f,
   val autoPlayNext: Boolean = true,
