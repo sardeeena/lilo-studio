@@ -1,0 +1,55 @@
+# Android dependency and toolchain audit — December 2026
+
+This document records the stable versions checked against the official AndroidX, Kotlin, Gradle, Android Gradle Plugin, and upstream project release documentation on 24 December 2026.
+
+## Version decisions
+
+| Component | Previous | Selected stable version | Reason |
+|---|---:|---:|---|
+| Android Gradle Plugin | 9.5.3 | 9.6.0 | Latest stable; supports API 37 and requires Gradle 9.9.3 or newer. |
+| Gradle wrapper | 9.9.4 | 9.9.4 | Latest stable release; already current and satisfies AGP 9.6.0. |
+| Kotlin / Compose compiler plugin | 2.4.21 | 2.5.0 | Latest stable Kotlin; Compose compiler plugin must track Kotlin. |
+| KSP | 2.3.14 | 2.3.16 | Latest stable KSP; KSP 2.3.x is no longer tied to a Kotlin version and recent release includes AGP built-in Kotlin fixes. |
+| Compose BOM | 2024.09.00 | 2026.12.00 | Current stable BOM; keeps Compose artifacts aligned. Material 3 remains on its stable BOM-selected release, not the 1.5.0 beta. |
+| AndroidX Core KTX | 1.18.0 | 1.20.0 | Latest stable Core/Core-KTX. |
+| Lifecycle | 2.8.7 | 2.11.1 | Latest stable Lifecycle artifacts. |
+| Activity Compose | 1.10.1 | 1.13.1 | Latest stable Activity artifacts. |
+| Navigation Compose | 2.8.9 | 2.10.2 | Latest stable Navigation 2.x. |
+| Room runtime / KTX / compiler | 2.8.5 / 2.7.0 / 2.8.5 | 2.8.5 across all | Aligns every Room artifact to the current stable release. |
+| DataStore Preferences | 1.1.7 | 1.3.0 | Latest stable DataStore. |
+| WorkManager | 2.10.5 | 2.12.0 | Latest stable; minimum SDK is API 24, matching this app. |
+| Media3 | 1.11.1 | 1.11.2 | Latest stable release available on 21 December 2026. |
+| kotlinx.coroutines | mixed 1.10.2 / 1.11.0 | 1.11.0 | Latest stable; 1.12.0-rc01 is pre-release and intentionally excluded. |
+| AndroidX Test Core | 1.6.1 | 1.7.0 | Latest stable. |
+| AndroidX Test Runner | 1.6.2 | 1.7.0 | Latest stable. |
+| Espresso | 3.7.0 | 3.7.0 | Already current stable. |
+| AndroidX Test JUnit | 1.3.0 | 1.3.0 | Already current stable. |
+| Robolectric | 4.18.1 | 4.18.1 | Latest stable; 4.19 is still beta. |
+| yt-dlp-android | 2.0.2 | 2.0.2 | Latest upstream release; no newer stable release was published. |
+
+## Android SDK policy
+
+- Compile SDK is raised to API 37 so the project compiles against the current Android 17 SDK.
+- Target SDK deliberately remains API 36 for this upgrade. Android 17 introduces target-gated background-audio behavior changes and stricter large-screen adaptive requirements. Lilo's background audio and video PiP are core behaviors; changing target SDK is a runtime behavior migration, not a safe dependency-only bump. Raise target SDK to 37 only after dedicated Android 17 physical-device regression testing, especially background audio, media-session foreground-service behavior, PiP, orientation, and resizability.
+- Minimum SDK remains API 24. This also matches WorkManager 2.12's minimum SDK.
+- CI and release workflows install Android SDK Platform 37 and Build Tools 37.0.0. JDK 21 remains in CI; it exceeds AGP's JDK 17 minimum.
+
+## Dependency and platform notes
+
+- WorkManager's Kotlin/coroutine APIs were moved into `work-runtime`; the separate `work-runtime-ktx` artifact is empty in modern WorkManager. The app now depends on `work-runtime` directly.
+- The yt-dlp Android dependency embeds Python and native code. Its upstream documentation currently lists only `arm64-v8a` and `x86_64`; 32-bit `armeabi-v7a` devices are not supported by that downloader dependency. The dependency is kept because it is already the latest stable release and changing it would alter the downloader implementation.
+- R8/minification remains disabled intentionally. The downloader bundle uses Python/native and reflective entry points; minification should only be enabled after release APK testing on real devices, including downloader and playback regression checks.
+- The Android GitHub Actions used by CI/release were checked against their upstream latest releases and were already current: checkout v7.0.1, setup-java v6.3.0, setup-android v4.0.4, gradle/actions v6.5.0, upload-artifact v7.0.2, and softprops/action-gh-release v3.1.0.
+
+## Official references
+
+- [AndroidX stable releases](https://developer.android.com/jetpack/androidx/versions/stable-channel)
+- [Compose BOM](https://developer.android.com/develop/ui/compose/bom)
+- [Android Gradle Plugin 9.6.0 release notes](https://developer.android.com/build/releases/agp-9-6-0-release-notes)
+- [Kotlin releases](https://kotlinlang.org/releases.html)
+- [KSP releases](https://github.com/google/ksp/releases)
+- [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html)
+- [Android 17 setup and SDK](https://developer.android.com/about/versions/17/setup-sdk)
+- [Android 17 background-audio and platform changes](https://developer.android.com/blog/posts/android-17-is-here)
+- [WorkManager release notes](https://developer.android.com/jetpack/androidx/releases/work)
+- [yt-dlp-android upstream documentation](https://github.com/ffmpegkit-maintained/yt-dlp-android)
