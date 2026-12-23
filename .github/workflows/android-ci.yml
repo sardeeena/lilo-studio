@@ -35,7 +35,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"
 
       - name: Create temporary CI debug keystore
         run: |
@@ -59,7 +59,7 @@ jobs:
             if [ "${status}" -eq 0 ]; then
               exit 0
             fi
-            if ! grep -Eqi 'MavenArtifactFetcher|java\.io\.IOException|HTTP 429|status code 429|Too Many Requests|Connection reset|timed out|UnknownHostException|502 Bad Gateway|503 Service Unavailable' /tmp/gradle-verify.log; then
+            if ! grep -Eqi 'MavenArtifactFetcher|java\\.io\\.IOException|HTTP 429|status code 429|Too Many Requests|Connection reset|timed out|UnknownHostException|502 Bad Gateway|503 Service Unavailable' /tmp/gradle-verify.log; then
               exit "${status}"
             fi
             if [ "${attempt}" -eq 4 ]; then
