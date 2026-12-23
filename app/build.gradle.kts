@@ -13,7 +13,6 @@ android {
     minSdk = 24
     // Keep targetSdk at 36 until Android 17 background-audio and large-screen
     // behavior have been explicitly exercised on supported physical devices.
-    compileSdkVersion = 37
     targetSdk = 36
     versionCode = 16
     versionName = "1.0.20"
@@ -114,6 +113,7 @@ dependencies {
 
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
+  testImplementation(platform(libs.androidx.compose.bom))
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
