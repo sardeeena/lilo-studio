@@ -345,7 +345,7 @@ fun SettingsScreen(
           }
           SettingsSwitchRow(
             title = "Background audio playback",
-            subtitle = "Keep audio playing when leaving the player (optional)",
+            subtitle = "Keep audio playing when the app is minimized or in the background",
             checked = preferences.backgroundAudioEnabled,
             testTag = "settings_switch_background_audio",
             onCheckedChange = onBackgroundAudioChange,
