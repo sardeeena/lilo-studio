@@ -157,6 +157,9 @@ class Media3PlaybackController(context: Context) : PlaybackController {
           }
           .onFailure { error ->
             controllerFuture = null
+            // A failed connection future must be released before retrying; otherwise stale
+            // bindings can accumulate across service restarts and Activity recreation.
+            runCatching { MediaController.releaseFuture(future) }
             _session.update {
               it.copy(
                 status = PlaybackStatus.ERROR,
