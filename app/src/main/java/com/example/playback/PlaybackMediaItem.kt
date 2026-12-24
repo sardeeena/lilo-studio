@@ -69,10 +69,10 @@ internal fun describePlaybackFailure(error: PlaybackException, displayName: Stri
     .mapNotNull { it.message }
     .joinToString(" — ")
   val detail = causeMessages.ifBlank { error.errorCodeName }
-  val accessFailure = generateSequence<Throwable>(error) { it.cause }
-    .any { it is SecurityException }
-  val missingFile = generateSequence<Throwable>(error) { it.cause }
-    .any { it is FileNotFoundException }
+  val accessFailure = error.errorCodeName.contains("IO_NO_PERMISSION", ignoreCase = true) ||
+    generateSequence<Throwable>(error) { it.cause }.any { it is SecurityException }
+  val missingFile = error.errorCodeName.contains("IO_FILE_NOT_FOUND", ignoreCase = true) ||
+    generateSequence<Throwable>(error) { it.cause }.any { it is FileNotFoundException }
   val decodingFailure = error.errorCodeName.contains("DECODING", ignoreCase = true) ||
     error.errorCodeName.contains("PARSING_CONTAINER_UNSUPPORTED", ignoreCase = true) ||
     error.errorCodeName.contains("PARSING_MANIFEST_UNSUPPORTED", ignoreCase = true)
