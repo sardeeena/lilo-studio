@@ -15,6 +15,8 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -51,39 +53,52 @@ class Media3PlaybackSmokeTest {
     val controller = future.get(15, TimeUnit.SECONDS)
     val ended = CountDownLatch(1)
     val failure = AtomicReference<PlaybackException?>(null)
+    val finalState = AtomicInteger(Player.STATE_IDLE)
+    val durationMs = AtomicLong(0L)
     val listener = object : Player.Listener {
       override fun onPlaybackStateChanged(playbackState: Int) {
-        if (playbackState == Player.STATE_ENDED) ended.countDown()
+        if (playbackState == Player.STATE_ENDED) { finalState.set(playbackState); ended.countDown() }
       }
       override fun onPlayerError(error: PlaybackException) {
         failure.set(error)
         ended.countDown()
       }
     }
-    try {
-      controller.addListener(listener)
-      val ready = CountDownLatch(1)
-      val readyListener = object : Player.Listener {
-        override fun onPlaybackStateChanged(playbackState: Int) {
-          if (playbackState == Player.STATE_READY) ready.countDown()
+    val ready = CountDownLatch(1)
+    val readyListener = object : Player.Listener {
+      override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_READY) {
+          durationMs.set(controller.duration)
+          ready.countDown()
         }
       }
-      controller.addListener(readyListener)
-      controller.setMediaItem(MediaItem.fromUri(Uri.fromFile(fixture)))
-      controller.prepare()
-      assertTrue("Media3 did not become ready for $fileName", ready.await(15, TimeUnit.SECONDS))
-      if (controller.duration > 250L) {
-        controller.seekTo(150L)
-        assertTrue("Seek position was not applied for $fileName", controller.currentPosition >= 100L)
+    }
+    try {
+      instrumentation.runOnMainSync {
+        controller.addListener(listener)
+        controller.addListener(readyListener)
+        controller.setMediaItem(MediaItem.fromUri(Uri.fromFile(fixture)))
+        controller.prepare()
       }
-      controller.removeListener(readyListener)
-      controller.play()
+      assertTrue("Media3 did not become ready for $fileName", ready.await(15, TimeUnit.SECONDS))
+      if (durationMs.get() > 250L) {
+        val seekPosition = AtomicLong(0L)
+        instrumentation.runOnMainSync {
+          controller.seekTo(150L)
+          seekPosition.set(controller.currentPosition)
+        }
+        assertTrue("Seek position was not applied for $fileName", seekPosition.get() >= 100L)
+      }
+      instrumentation.runOnMainSync { controller.play() }
       assertTrue("Media3 did not finish local fixture: $fileName", ended.await(20, TimeUnit.SECONDS))
       assertNull("Media3 playback error for $fileName: ${failure.get()?.message}", failure.get())
-      assertEquals(Player.STATE_ENDED, controller.playbackState)
+      assertEquals(Player.STATE_ENDED, finalState.get())
     } finally {
-      controller.removeListener(listener)
-      MediaController.releaseFuture(future)
+      instrumentation.runOnMainSync {
+        controller.removeListener(listener)
+        controller.removeListener(readyListener)
+        MediaController.releaseFuture(future)
+      }
       fixture.delete()
     }
   }
