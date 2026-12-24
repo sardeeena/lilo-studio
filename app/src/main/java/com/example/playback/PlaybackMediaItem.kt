@@ -73,12 +73,14 @@ internal fun describePlaybackFailure(error: PlaybackException, displayName: Stri
     .any { it is SecurityException }
   val missingFile = generateSequence<Throwable>(error) { it.cause }
     .any { it is FileNotFoundException }
-  val decodingFailure = error.errorCodeName.contains("DECODING", ignoreCase = true)
+  val decodingFailure = error.errorCodeName.contains("DECODING", ignoreCase = true) ||
+    error.errorCodeName.contains("PARSING_CONTAINER_UNSUPPORTED", ignoreCase = true) ||
+    error.errorCodeName.contains("PARSING_MANIFEST_UNSUPPORTED", ignoreCase = true)
   val name = displayName?.takeIf { it.isNotBlank() } ?: "This media file"
   return when {
     accessFailure -> "$name: Android denied access to this file. Re-import it from the original folder or file picker."
     missingFile -> "$name: The original file is missing or has been moved."
-    decodingFailure -> "$name: The video/audio codec is not supported by this device or the file is damaged. $detail"
+    decodingFailure -> "$name: The media container or audio/video codec is not supported by this device, or the file is damaged. $detail"
     else -> "$name: Playback failed. $detail"
   }
 }
