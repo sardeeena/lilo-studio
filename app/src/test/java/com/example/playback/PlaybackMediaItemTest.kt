@@ -11,7 +11,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 @UnstableApi
 class PlaybackMediaItemTest {
   @Test fun `opaque SAF video URI receives MIME type from indexed extension`() {
@@ -32,7 +35,6 @@ class PlaybackMediaItemTest {
     assertEquals("audio/mpeg", resolvePlaybackMimeType(null, "track.mp3", MediaType.AUDIO))
     assertEquals("audio/flac", resolvePlaybackMimeType("application/octet-stream", "track.flac", MediaType.AUDIO))
   }
-
 
   @Test fun `unsupported decoder failures explain codec limitations`() {
     val error = PlaybackException(
