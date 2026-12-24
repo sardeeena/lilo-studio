@@ -2,7 +2,6 @@ package com.example.playback
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -158,6 +157,9 @@ class Media3PlaybackController(context: Context) : PlaybackController {
           }
           .onFailure { error ->
             controllerFuture = null
+            // A failed connection future must be released before retrying; otherwise stale
+            // bindings can accumulate across service restarts and Activity recreation.
+            runCatching { MediaController.releaseFuture(future) }
             _session.update {
               it.copy(
                 status = PlaybackStatus.ERROR,
@@ -230,6 +232,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     // selection. This avoids a stale audio item remaining active when switching
     // directly to a video (or vice versa) after a queue observer race.
     applyQueue(force = true)
+    if (mediaController == null) connectController()
     mediaController?.let { player ->
       val index = effectiveQueue().indexOfFirst { it.entry.id == entryId }
       if (index >= 0) {
@@ -241,6 +244,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
   override fun play() {
     desiredPlayWhenReady = true
+    if (mediaController == null) connectController()
     mediaController?.let { player ->
       if (player.playbackState == Player.STATE_ENDED || player.playerError != null) {
         player.seekTo(0L)
@@ -411,22 +415,8 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     appliedCurrentEntryId = targetId
   }
 
-  private fun toMediaItem(item: QueueEntryWithMedia): MediaItem {
-    val media = item.media
-    val title = media.trackTitle?.takeIf { it.isNotBlank() } ?: media.displayName
-    val metadata =
-      MediaMetadata.Builder()
-        .setTitle(title)
-        .setArtist(media.artist)
-        .setAlbumTitle(media.album)
-        .build()
+  private fun toMediaItem(item: QueueEntryWithMedia): MediaItem = buildPlaybackMediaItem(item)
 
-    return MediaItem.Builder()
-      .setMediaId(item.entry.id.toString())
-      .setUri(Uri.parse(media.contentUri))
-      .setMediaMetadata(metadata)
-      .build()
-  }
 
   private fun publish(player: Player) {
     val id = player.currentMediaItem?.mediaId?.toLongOrNull()
@@ -454,7 +444,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
         repeatMode = repeatMode,
         shuffleEnabled = shuffleEnabled,
         shuffleSeed = shuffleSeed,
-        errorMessage = player.playerError?.message,
+        errorMessage = player.playerError?.let { describePlaybackFailure(it, queue.firstOrNull { entry -> entry.entry.id == id }?.media?.displayName) },
       )
   }
 }

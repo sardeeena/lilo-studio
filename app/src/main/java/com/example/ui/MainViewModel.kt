@@ -39,6 +39,7 @@ import com.example.playback.Media3PlaybackController
 import androidx.media3.common.Player
 import com.example.playback.PlaybackSessionSnapshot
 import com.example.playback.PlaybackStatus
+import com.example.playback.shouldKeepPlaybackInBackground
 import com.example.playback.QueueOrderPlanner
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -80,6 +81,7 @@ data class MainUiState(
   val playbackState: PlaybackStateEntity = PlaybackStateEntity(),
   val shuffleSeed: Long = PlaybackSessionSnapshot.DEFAULT_SHUFFLE_SEED,
   val isPlaying: Boolean = false,
+  val isPlaybackBuffering: Boolean = false,
   val playbackPositionMs: Long = 0L,
   val playbackDurationMs: Long = 0L,
   val playbackErrorMessage: String? = null,
@@ -194,6 +196,7 @@ class MainViewModel(
           ),
         shuffleSeed = seed,
         isPlaying = session.status == PlaybackStatus.PLAYING,
+        isPlaybackBuffering = session.status == PlaybackStatus.BUFFERING,
         playbackPositionMs = session.positionMs,
         playbackDurationMs = session.durationMs,
         playbackErrorMessage = session.errorMessage,
@@ -310,6 +313,7 @@ class MainViewModel(
         playbackState = playback.playbackState,
         shuffleSeed = playback.shuffleSeed,
         isPlaying = playback.isPlaying,
+        isPlaybackBuffering = playback.isPlaybackBuffering,
         playbackPositionMs = playback.playbackPositionMs,
         playbackDurationMs = playback.playbackDurationMs,
         playbackErrorMessage = playback.playbackErrorMessage,
@@ -900,12 +904,17 @@ class MainViewModel(
   fun onAppBackgrounded(isInPictureInPicture: Boolean = false) {
     val state = uiState.value
     val current = state.currentQueueItem?.media
-    val keepAudio = state.preferences.backgroundAudioEnabled &&
-      current?.mediaType == MediaType.AUDIO
-    // Video may continue outside the activity only in Android PiP.
-    val keepVideoInPictureInPicture = isInPictureInPicture &&
-      current?.mediaType == MediaType.VIDEO && state.isPlaying
-    if (!keepAudio && !keepVideoInPictureInPicture) playbackController.pause()
+    val playbackStatus = playbackController.session.value.status
+    // Keep a PiP video alive while it is buffering as well as while frames are actively playing.
+    // This avoids a lifecycle race where ON_STOP arrives during initial decoder preparation.
+    val keepPlayback = shouldKeepPlaybackInBackground(
+      backgroundAudioEnabled = state.preferences.backgroundAudioEnabled,
+      mediaType = current?.mediaType,
+      isPictureInPicture = isInPictureInPicture,
+      isPlaying = state.isPlaying || playbackStatus == PlaybackStatus.PLAYING,
+      isBuffering = playbackStatus == PlaybackStatus.BUFFERING,
+    )
+    if (!keepPlayback) playbackController.pause()
   }
 
   fun setRememberBrightness(enabled: Boolean) {
@@ -969,6 +978,7 @@ class MainViewModel(
     val playbackState: PlaybackStateEntity,
     val shuffleSeed: Long,
     val isPlaying: Boolean,
+    val isPlaybackBuffering: Boolean,
     val playbackPositionMs: Long,
     val playbackDurationMs: Long,
     val playbackErrorMessage: String?,

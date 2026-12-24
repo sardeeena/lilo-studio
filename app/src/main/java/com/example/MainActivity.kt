@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import com.example.ui.MainViewModel
+import com.example.playback.shouldAutoEnterPictureInPicture
 import com.example.ui.components.LiloStudioRoot
 import com.example.ui.theme.LiloStudioTheme
 import androidx.core.content.ContextCompat
@@ -40,13 +41,35 @@ import java.util.concurrent.TimeUnit
 @OptIn(markerClass = [UnstableApi::class])
 class MainActivity : ComponentActivity() {
   @Volatile private var videoPlayingForPip = false
+  @Volatile private var videoAvailableForPip = false
+  @Volatile private var videoAspectRatio = Rational(16, 9)
   var isInPipMode by mutableStateOf(false)
     private set
 
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && videoPlayingForPip && !isInPipMode) {
-      enterPictureInPictureMode(buildPipParams())
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      shouldAutoEnterPictureInPicture(
+        sdkInt = Build.VERSION.SDK_INT,
+        isVideo = videoAvailableForPip,
+        isPlaying = videoPlayingForPip,
+        alreadyInPictureInPicture = isInPipMode,
+      )
+    ) {
+      runCatching { enterPictureInPictureMode(buildPipParams()) }
+    }
+  }
+
+  /** Allow the player controls to request PiP directly instead of relying only on Home gestures. */
+  fun enterPictureInPictureFromPlayer() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      Toast.makeText(this, "Picture-in-picture requires Android 8.0 or newer.", Toast.LENGTH_SHORT).show()
+      return
+    }
+    if (!videoAvailableForPip || isInPipMode) return
+    val entered = runCatching { enterPictureInPictureMode(buildPipParams()) }.getOrDefault(false)
+    if (!entered) {
+      Toast.makeText(this, "Could not open picture-in-picture on this device. Check Android's PiP permission for Lilo Studio.", Toast.LENGTH_SHORT).show()
     }
   }
 
@@ -60,8 +83,11 @@ class MainActivity : ComponentActivity() {
 
   @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
   private fun buildPipParams(): PictureInPictureParams {
-    val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(videoPlayingForPip)
+    val builder = PictureInPictureParams.Builder().setAspectRatio(videoAspectRatio)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      builder.setAutoEnterEnabled(videoPlayingForPip)
+      builder.setSeamlessResizeEnabled(true)
+    }
     return builder.build()
   }
 
@@ -73,9 +99,16 @@ class MainActivity : ComponentActivity() {
       val mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory(container))
       val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
       val context = LocalContext.current
-      val isPlayingVideo = uiState.currentQueueItem?.media?.mediaType == com.example.data.local.db.MediaType.VIDEO && uiState.isPlaying
+      val hasCurrentVideo = uiState.currentQueueItem?.media?.mediaType == com.example.data.local.db.MediaType.VIDEO
+      val isPlayingVideo = hasCurrentVideo && (uiState.isPlaying || uiState.isPlaybackBuffering)
       SideEffect {
+        videoAvailableForPip = hasCurrentVideo
         videoPlayingForPip = isPlayingVideo
+        val media = uiState.currentQueueItem?.media
+        val width = media?.width ?: 0
+        val height = media?.height ?: 0
+        val ratio = if (width > 0 && height > 0) width.toFloat() / height.toFloat() else (16f / 9f)
+        videoAspectRatio = if (width > 0 && height > 0 && ratio in (1f / 2.39f)..2.39f) Rational(width, height) else Rational(16, 9)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setPictureInPictureParams(buildPipParams())
       }
       DisposableEffect(mainViewModel, this@MainActivity) {

@@ -256,8 +256,37 @@ fun PlayerScreen(
             }
           }
         }
+        TextButton(
+          onClick = { (context.findActivity() as? com.example.MainActivity)?.enterPictureInPictureFromPlayer() },
+          enabled = current != null,
+        ) {
+          Text("PIP", color = androidx.compose.ui.graphics.Color.White)
+        }
         IconButton(onClick = onBack) {
           Icon(Icons.Filled.Close, contentDescription = "Close player", tint = androidx.compose.ui.graphics.Color.White)
+        }
+      }
+      if (!isPipMode && uiState.playbackErrorMessage != null) {
+        Surface(
+          modifier = Modifier.align(Alignment.Center).padding(20.dp),
+          color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.86f),
+          shape = RoundedCornerShape(12.dp),
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              "VIDEO PLAYBACK ERROR\n${uiState.playbackErrorMessage}",
+              color = androidx.compose.ui.graphics.Color.White,
+              textAlign = TextAlign.Center,
+              style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = viewModel::togglePlayback) {
+              Text("RETRY", color = StudioMagenta)
+            }
+          }
         }
       }
       if (!isPipMode) Column(
