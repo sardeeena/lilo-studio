@@ -40,7 +40,7 @@ class Media3PlaybackSmokeTest {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val context = instrumentation.targetContext
     val fixture = File(context.cacheDir, fileName)
-    context.assets.open(assetName).use { input ->
+    instrumentation.context.assets.open(assetName).use { input ->
       fixture.writeBytes(Base64.decode(input.readBytes(), Base64.DEFAULT))
     }
 
@@ -62,8 +62,21 @@ class Media3PlaybackSmokeTest {
     }
     try {
       controller.addListener(listener)
+      val ready = CountDownLatch(1)
+      val readyListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+          if (playbackState == Player.STATE_READY) ready.countDown()
+        }
+      }
+      controller.addListener(readyListener)
       controller.setMediaItem(MediaItem.fromUri(Uri.fromFile(fixture)))
       controller.prepare()
+      assertTrue("Media3 did not become ready for $fileName", ready.await(15, TimeUnit.SECONDS))
+      if (controller.duration > 250L) {
+        controller.seekTo(150L)
+        assertTrue("Seek position was not applied for $fileName", controller.currentPosition >= 100L)
+      }
+      controller.removeListener(readyListener)
       controller.play()
       assertTrue("Media3 did not finish local fixture: $fileName", ended.await(20, TimeUnit.SECONDS))
       assertNull("Media3 playback error for $fileName: ${failure.get()?.message}", failure.get())
