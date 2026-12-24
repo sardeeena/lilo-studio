@@ -66,10 +66,10 @@ class MainActivity : ComponentActivity() {
       return
     }
     if (!videoAvailableForPip || isInPipMode) return
-    runCatching { enterPictureInPictureMode(buildPipParams()) }
-      .onFailure {
-        Toast.makeText(this, "Could not open picture-in-picture on this device.", Toast.LENGTH_SHORT).show()
-      }
+    val entered = runCatching { enterPictureInPictureMode(buildPipParams()) }.getOrDefault(false)
+    if (!entered) {
+      Toast.makeText(this, "Could not open picture-in-picture on this device. Check Android's PiP permission for Lilo Studio.", Toast.LENGTH_SHORT).show()
+    }
   }
 
   override fun onPictureInPictureModeChanged(
