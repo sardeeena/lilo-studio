@@ -230,6 +230,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     // selection. This avoids a stale audio item remaining active when switching
     // directly to a video (or vice versa) after a queue observer race.
     applyQueue(force = true)
+    if (mediaController == null) connectController()
     mediaController?.let { player ->
       val index = effectiveQueue().indexOfFirst { it.entry.id == entryId }
       if (index >= 0) {
@@ -241,6 +242,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
 
   override fun play() {
     desiredPlayWhenReady = true
+    if (mediaController == null) connectController()
     mediaController?.let { player ->
       if (player.playbackState == Player.STATE_ENDED || player.playerError != null) {
         player.seekTo(0L)
@@ -411,22 +413,8 @@ class Media3PlaybackController(context: Context) : PlaybackController {
     appliedCurrentEntryId = targetId
   }
 
-  private fun toMediaItem(item: QueueEntryWithMedia): MediaItem {
-    val media = item.media
-    val title = media.trackTitle?.takeIf { it.isNotBlank() } ?: media.displayName
-    val metadata =
-      MediaMetadata.Builder()
-        .setTitle(title)
-        .setArtist(media.artist)
-        .setAlbumTitle(media.album)
-        .build()
+  private fun toMediaItem(item: QueueEntryWithMedia): MediaItem = buildPlaybackMediaItem(item)
 
-    return MediaItem.Builder()
-      .setMediaId(item.entry.id.toString())
-      .setUri(Uri.parse(media.contentUri))
-      .setMediaMetadata(metadata)
-      .build()
-  }
 
   private fun publish(player: Player) {
     val id = player.currentMediaItem?.mediaId?.toLongOrNull()
