@@ -272,13 +272,21 @@ fun PlayerScreen(
           color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.86f),
           shape = RoundedCornerShape(12.dp),
         ) {
-          Text(
-            "VIDEO PLAYBACK ERROR\n${uiState.playbackErrorMessage}",
+          Column(
             modifier = Modifier.padding(16.dp),
-            color = androidx.compose.ui.graphics.Color.White,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-          )
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              "VIDEO PLAYBACK ERROR\n${uiState.playbackErrorMessage}",
+              color = androidx.compose.ui.graphics.Color.White,
+              textAlign = TextAlign.Center,
+              style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = viewModel::togglePlayback) {
+              Text("RETRY", color = StudioMagenta)
+            }
+          }
         }
       }
       if (!isPipMode) Column(
