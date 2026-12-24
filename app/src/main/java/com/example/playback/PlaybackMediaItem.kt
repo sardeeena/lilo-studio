@@ -14,7 +14,7 @@ import java.io.FileNotFoundException
  */
 internal fun resolvePlaybackMimeType(mimeType: String?, displayName: String, mediaType: MediaType): String? {
   val normalized = mimeType?.trim()?.lowercase()?.takeIf {
-    it.isNotEmpty() && it != "application/octet-stream" && it != "application/*"
+    it.isNotEmpty() && it != "application/octet-stream" && it != "application/*" && !it.endsWith("/*")
   }
   if (normalized != null) return normalized
 
