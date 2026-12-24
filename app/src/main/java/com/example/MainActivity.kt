@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
       val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
       val context = LocalContext.current
       val hasCurrentVideo = uiState.currentQueueItem?.media?.mediaType == com.example.data.local.db.MediaType.VIDEO
-      val isPlayingVideo = hasCurrentVideo && uiState.isPlaying
+      val isPlayingVideo = hasCurrentVideo && (uiState.isPlaying || uiState.isPlaybackBuffering)
       SideEffect {
         videoAvailableForPip = hasCurrentVideo
         videoPlayingForPip = isPlayingVideo
