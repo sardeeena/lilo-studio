@@ -2,7 +2,6 @@ package com.example.playback
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -442,7 +441,7 @@ class Media3PlaybackController(context: Context) : PlaybackController {
         repeatMode = repeatMode,
         shuffleEnabled = shuffleEnabled,
         shuffleSeed = shuffleSeed,
-        errorMessage = player.playerError?.message,
+        errorMessage = player.playerError?.let { describePlaybackFailure(it, queue.firstOrNull { entry -> entry.entry.id == id }?.media?.displayName) },
       )
   }
 }
