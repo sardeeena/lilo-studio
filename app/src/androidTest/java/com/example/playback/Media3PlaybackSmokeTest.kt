@@ -1,6 +1,9 @@
 package com.example.playback
 
 import android.content.ComponentName
+import android.content.pm.ActivityInfo
+import android.view.LayoutInflater
+import android.view.SurfaceView
 import android.net.Uri
 import android.util.Base64
 import androidx.media3.common.MediaItem
@@ -9,6 +12,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -17,6 +22,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,6 +42,35 @@ class Media3PlaybackSmokeTest {
 
   @Test fun localMp3AudioReachesEndedStateThroughPlaybackService() {
     playFixture("lilo_audio_smoke.mp3.b64", "lilo-audio-smoke.mp3")
+  }
+
+
+  @Test fun fullscreenVideoViewUsesSurfaceViewAndRetainsSubtitleLayer() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val context = instrumentation.targetContext
+    val playerView = AtomicReference<PlayerView>()
+    instrumentation.runOnMainSync {
+      playerView.set(
+        LayoutInflater.from(context).inflate(
+          com.example.R.layout.lilo_player_view_texture,
+          null,
+        ) as PlayerView
+      )
+    }
+    assertTrue("PiP-compatible SurfaceView is required", playerView.get().videoSurfaceView is SurfaceView)
+    assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FIT, playerView.get().resizeMode)
+    assertTrue("Subtitle overlay must remain available", playerView.get().subtitleView != null)
+  }
+
+  @Test fun activityHandlesOrientationAndScreenSizeChangesWithoutRecreatingPlaybackHost() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val activityInfo = context.packageManager.getActivityInfo(
+      ComponentName(context, com.example.MainActivity::class.java),
+      0,
+    )
+    assertTrue(activityInfo.configChanges and ActivityInfo.CONFIG_ORIENTATION != 0)
+    assertTrue(activityInfo.configChanges and ActivityInfo.CONFIG_SCREEN_SIZE != 0)
+    assertTrue(activityInfo.configChanges and ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE != 0)
   }
 
   private fun playFixture(assetName: String, fileName: String) {
