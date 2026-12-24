@@ -40,6 +40,7 @@ import java.util.concurrent.TimeUnit
 @OptIn(markerClass = [UnstableApi::class])
 class MainActivity : ComponentActivity() {
   @Volatile private var videoPlayingForPip = false
+  @Volatile private var videoAvailableForPip = false
   var isInPipMode by mutableStateOf(false)
     private set
 
@@ -48,6 +49,19 @@ class MainActivity : ComponentActivity() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && videoPlayingForPip && !isInPipMode) {
       enterPictureInPictureMode(buildPipParams())
     }
+  }
+
+  /** Allow the player controls to request PiP directly instead of relying only on Home gestures. */
+  fun enterPictureInPictureFromPlayer() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      Toast.makeText(this, "Picture-in-picture requires Android 8.0 or newer.", Toast.LENGTH_SHORT).show()
+      return
+    }
+    if (!videoAvailableForPip || isInPipMode) return
+    runCatching { enterPictureInPictureMode(buildPipParams()) }
+      .onFailure {
+        Toast.makeText(this, "Could not open picture-in-picture on this device.", Toast.LENGTH_SHORT).show()
+      }
   }
 
   override fun onPictureInPictureModeChanged(
@@ -73,8 +87,10 @@ class MainActivity : ComponentActivity() {
       val mainViewModel: MainViewModel = viewModel(factory = MainViewModel.factory(container))
       val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
       val context = LocalContext.current
-      val isPlayingVideo = uiState.currentQueueItem?.media?.mediaType == com.example.data.local.db.MediaType.VIDEO && uiState.isPlaying
+      val hasCurrentVideo = uiState.currentQueueItem?.media?.mediaType == com.example.data.local.db.MediaType.VIDEO
+      val isPlayingVideo = hasCurrentVideo && uiState.isPlaying
       SideEffect {
+        videoAvailableForPip = hasCurrentVideo
         videoPlayingForPip = isPlayingVideo
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setPictureInPictureParams(buildPipParams())
       }
