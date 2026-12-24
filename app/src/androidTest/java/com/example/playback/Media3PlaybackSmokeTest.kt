@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo
 import android.view.LayoutInflater
 import android.view.SurfaceView
 import android.net.Uri
+import android.os.Looper
 import android.util.Base64
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -19,9 +20,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -68,9 +68,9 @@ class Media3PlaybackSmokeTest {
       ComponentName(context, com.example.MainActivity::class.java),
       0,
     )
-    assertTrue(activityInfo.configChanges and ActivityInfo.CONFIG_ORIENTATION != 0)
-    assertTrue(activityInfo.configChanges and ActivityInfo.CONFIG_SCREEN_SIZE != 0)
-    assertTrue(activityInfo.configChanges and ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE != 0)
+    assertTrue((activityInfo.configChanges and ActivityInfo.CONFIG_ORIENTATION) != 0)
+    assertTrue((activityInfo.configChanges and ActivityInfo.CONFIG_SCREEN_SIZE) != 0)
+    assertTrue((activityInfo.configChanges and ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE) != 0)
   }
 
   private fun playFixture(assetName: String, fileName: String) {
@@ -84,7 +84,7 @@ class Media3PlaybackSmokeTest {
     val future = MediaController.Builder(
       context,
       SessionToken(context, ComponentName(context, LiloPlaybackService::class.java)),
-    ).buildAsync()
+    ).setApplicationLooper(Looper.getMainLooper()).buildAsync()
     val controller = future.get(15, TimeUnit.SECONDS)
     val ended = CountDownLatch(1)
     val failure = AtomicReference<PlaybackException?>(null)
