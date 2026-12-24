@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import com.example.ui.MainViewModel
+import com.example.playback.shouldAutoEnterPictureInPicture
 import com.example.ui.components.LiloStudioRoot
 import com.example.ui.theme.LiloStudioTheme
 import androidx.core.content.ContextCompat
@@ -41,13 +42,20 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
   @Volatile private var videoPlayingForPip = false
   @Volatile private var videoAvailableForPip = false
+  @Volatile private var videoAspectRatio = Rational(16, 9)
   var isInPipMode by mutableStateOf(false)
     private set
 
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && videoPlayingForPip && !isInPipMode) {
-      enterPictureInPictureMode(buildPipParams())
+    if (shouldAutoEnterPictureInPicture(
+        sdkInt = Build.VERSION.SDK_INT,
+        isVideo = videoAvailableForPip,
+        isPlaying = videoPlayingForPip,
+        alreadyInPictureInPicture = isInPipMode,
+      )
+    ) {
+      runCatching { enterPictureInPictureMode(buildPipParams()) }
     }
   }
 
@@ -74,8 +82,11 @@ class MainActivity : ComponentActivity() {
 
   @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
   private fun buildPipParams(): PictureInPictureParams {
-    val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(videoPlayingForPip)
+    val builder = PictureInPictureParams.Builder().setAspectRatio(videoAspectRatio)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      builder.setAutoEnterEnabled(videoPlayingForPip)
+      builder.setSeamlessResizeEnabled(true)
+    }
     return builder.build()
   }
 
@@ -92,6 +103,11 @@ class MainActivity : ComponentActivity() {
       SideEffect {
         videoAvailableForPip = hasCurrentVideo
         videoPlayingForPip = isPlayingVideo
+        val media = uiState.currentQueueItem?.media
+        val width = media?.width ?: 0
+        val height = media?.height ?: 0
+        val ratio = if (width > 0 && height > 0) width.toFloat() / height.toFloat() else (16f / 9f)
+        videoAspectRatio = if (ratio in (1f / 2.39f)..2.39f) Rational(width.takeIf { it > 0 } ?: 16, height.takeIf { it > 0 } ?: 9) else Rational(16, 9)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setPictureInPictureParams(buildPipParams())
       }
       DisposableEffect(mainViewModel, this@MainActivity) {
