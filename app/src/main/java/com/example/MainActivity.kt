@@ -48,7 +48,8 @@ class MainActivity : ComponentActivity() {
 
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
-    if (shouldAutoEnterPictureInPicture(
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      shouldAutoEnterPictureInPicture(
         sdkInt = Build.VERSION.SDK_INT,
         isVideo = videoAvailableForPip,
         isPlaying = videoPlayingForPip,
