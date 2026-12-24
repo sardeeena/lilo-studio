@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
         val width = media?.width ?: 0
         val height = media?.height ?: 0
         val ratio = if (width > 0 && height > 0) width.toFloat() / height.toFloat() else (16f / 9f)
-        videoAspectRatio = if (ratio in (1f / 2.39f)..2.39f) Rational(width.takeIf { it > 0 } ?: 16, height.takeIf { it > 0 } ?: 9) else Rational(16, 9)
+        videoAspectRatio = if (width > 0 && height > 0 && ratio in (1f / 2.39f)..2.39f) Rational(width, height) else Rational(16, 9)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setPictureInPictureParams(buildPipParams())
       }
       DisposableEffect(mainViewModel, this@MainActivity) {
