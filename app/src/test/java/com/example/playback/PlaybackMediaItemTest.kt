@@ -31,6 +31,11 @@ class PlaybackMediaItemTest {
     assertNull(resolvePlaybackMimeType(null, "clip.unknown", MediaType.VIDEO))
   }
 
+  @Test fun `mismatched provider MIME falls back to the media extension`() {
+    assertEquals("audio/mpeg", resolvePlaybackMimeType("application/pdf", "track.mp3", MediaType.AUDIO))
+    assertEquals("video/mp4", resolvePlaybackMimeType("application/octet-stream", "clip.mp4", MediaType.VIDEO))
+  }
+
   @Test fun `audio formats retain explicit MIME selection`() {
     assertEquals("audio/mpeg", resolvePlaybackMimeType(null, "track.mp3", MediaType.AUDIO))
     assertEquals("audio/flac", resolvePlaybackMimeType("application/octet-stream", "track.flac", MediaType.AUDIO))
