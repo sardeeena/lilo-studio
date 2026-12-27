@@ -158,6 +158,7 @@ class QueueAndOrderPlannerTest {
           shuffleSeed = 42L,
         )
       assertEquals(shuffledA.map { it.entry.id }, shuffledB.map { it.entry.id })
+      assertNotEquals("Shuffle must change traversal order for a multi-item queue", queueIds, shuffledA.map { it.entry.id })
       assertEquals(queueIds.toSet(), shuffledA.map { it.entry.id }.toSet())
 
       // Advancing changes only the current ID, never the seeded permutation.
