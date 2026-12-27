@@ -24,7 +24,15 @@ object QueueOrderPlanner {
     // The seed defines one complete traversal permutation. Never move the current item
     // to the front here: doing so would reshuffle the remaining tail on every advance.
     // Callers must keep shuffleSeed stable for the lifetime of the shuffle session.
-    return canonicalQueue.shuffled(Random(shuffleSeed))
+    val shuffled = canonicalQueue.shuffled(Random(shuffleSeed))
+    // A random permutation can legally equal the original order. That makes the
+    // Shuffle control appear broken, especially for short queues. Guarantee that
+    // enabling shuffle changes traversal while keeping the result deterministic.
+    return if (shuffled.map { it.entry.id } == canonicalQueue.map { it.entry.id }) {
+      shuffled.drop(1) + shuffled.first()
+    } else {
+      shuffled
+    }
   }
 
   fun nextEntry(
