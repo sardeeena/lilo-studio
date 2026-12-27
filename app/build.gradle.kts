@@ -15,8 +15,8 @@ android {
     // Keep targetSdk at 36 until Android 17 background-audio and large-screen
     // behavior have been explicitly exercised on supported physical devices.
     targetSdk = 36
-    versionCode = 18
-    versionName = "1.0.22"
+    versionCode = 19
+    versionName = "1.0.23"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
