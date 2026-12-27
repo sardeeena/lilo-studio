@@ -616,6 +616,12 @@ class MainViewModel(
       }
       val state = playbackRepository.playbackState.first { it.currentEntryId == entryId }
 
+      // Apply the persisted mode directly before binding/starting. The combined UI
+      // flow also mirrors these values, but relying on its asynchronous collection
+      // here allowed a newly selected playlist to start with the previous mode.
+      playbackController.setRepeatMode(state.repeatMode)
+      playbackController.setShuffleEnabled(state.shuffleEnabled, shuffleSeedState.value)
+
       playbackController.bindQueue(
         queue = queue,
         currentEntryId = entryId,
@@ -655,6 +661,7 @@ class MainViewModel(
     viewModelScope.launch {
       val entries = playlistRepository.getPlaylistEntriesSync(playlistId)
       if (entries.isNotEmpty()) {
+        if (shouldStartPlayback) applyPlaylistPlaybackPreferences(playlistId)
         playbackRepository.appendPlaylistEntries(entries = entries, activePlaylistId = playlistId)
         if (shouldStartPlayback) playbackController.play()
         statusMessageState.value = "Added ${entries.size} playlist entries to queue"
@@ -686,6 +693,20 @@ class MainViewModel(
   }
 
   /**
+   * Apply a playlist's saved playback modes to the active queue. A fresh seed is
+   * used when shuffle is enabled so each explicit playlist start gets a new,
+   * stable traversal order for that playback session.
+   */
+  private suspend fun applyPlaylistPlaybackPreferences(playlistId: Long) {
+    val playlist = playlistRepository.getPlaylistById(playlistId) ?: return
+    if (playlist.shufflePreference) {
+      shuffleSeedState.value = shuffleSeedState.value + 1L
+    }
+    playbackRepository.setShuffleEnabled(playlist.shufflePreference)
+    playbackRepository.setRepeatMode(playlist.repeatMode)
+  }
+
+  /**
    * Starts playback from a tapped playlist row and loads the playlist in its
    * existing order, with the selected entry as the active starting point.
    */
@@ -704,6 +725,7 @@ class MainViewModel(
           statusMessageState.value = "This media file is unavailable. Reconnect its folder or import it again."
           return@withLock
         }
+        applyPlaylistPlaybackPreferences(playlistId)
         val queueEntryIds = playbackRepository.replaceWithPlaylistEntries(
           playlistId = playlistId,
           entries = entries,
@@ -721,6 +743,7 @@ class MainViewModel(
     viewModelScope.launch {
       playbackSelectionMutex.withLock {
         val safeStartIndex = startIndex.coerceIn(0, entries.lastIndex)
+        applyPlaylistPlaybackPreferences(playlistId)
         val queueEntryIds = playbackRepository.replaceWithPlaylistEntries(
           playlistId = playlistId,
           entries = entries,
@@ -836,6 +859,7 @@ class MainViewModel(
     }
     viewModelScope.launch {
       playbackRepository.setShuffleEnabled(nextEnabled)
+      playbackController.setShuffleEnabled(nextEnabled, shuffleSeedState.value)
     }
   }
 
@@ -848,6 +872,7 @@ class MainViewModel(
       }
     viewModelScope.launch {
       playbackRepository.setRepeatMode(nextMode)
+      playbackController.setRepeatMode(nextMode)
     }
   }
 
