@@ -32,25 +32,29 @@ object MediaFormatClassifier {
     mimeType == DocumentsContract.Document.MIME_TYPE_DIR
 
   /**
-   * Classifies a document into [MediaType.AUDIO], [MediaType.VIDEO], or null if unsupported/non-media.
-   * Uses MIME type first, falling back to extension only when the document provider reports a
-   * missing or generic octet-stream MIME type.
+   * Classifies media from provider metadata without letting an unfamiliar provider MIME
+   * (for example application/x-* or vendor-specific values) hide a well-known media extension.
+   * Explicit audio/video MIME types remain authoritative; generic and non-media MIME values
+   * fall back to the extension allow-list. Directories and known non-media extensions stay out.
    */
   fun classify(mimeType: String?, displayName: String?): MediaType? {
-    val normalizedMime = mimeType?.trim()?.lowercase().orEmpty()
+    val normalizedMime = mimeType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
     if (isDirectory(normalizedMime)) return null
 
-    if (normalizedMime.isNotEmpty() && normalizedMime != "application/octet-stream") {
-      return when {
-        AUDIO_MIME_PREFIXES.any { normalizedMime.startsWith(it) } ||
-          normalizedMime in EXTRA_AUDIO_MIMES -> MediaType.AUDIO
-        VIDEO_MIME_PREFIXES.any { normalizedMime.startsWith(it) } ||
-          normalizedMime in EXTRA_VIDEO_MIMES -> MediaType.VIDEO
-        else -> null
-      }
+    val mimeClassification = when {
+      AUDIO_MIME_PREFIXES.any { normalizedMime.startsWith(it) } ||
+        normalizedMime in EXTRA_AUDIO_MIMES -> MediaType.AUDIO
+      VIDEO_MIME_PREFIXES.any { normalizedMime.startsWith(it) } ||
+        normalizedMime in EXTRA_VIDEO_MIMES -> MediaType.VIDEO
+      else -> null
     }
+    if (mimeClassification != null) return mimeClassification
 
-    val ext = displayName?.substringAfterLast('.', missingDelimiterValue = "")?.lowercase().orEmpty()
+    val ext = displayName
+      ?.substringAfterLast('.', missingDelimiterValue = "")
+      ?.trim()
+      ?.lowercase()
+      .orEmpty()
     return when {
       ext in FALLBACK_AUDIO_EXTENSIONS -> MediaType.AUDIO
       ext in FALLBACK_VIDEO_EXTENSIONS -> MediaType.VIDEO

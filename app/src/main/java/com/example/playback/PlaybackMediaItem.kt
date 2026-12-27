@@ -13,10 +13,23 @@ import java.io.FileNotFoundException
  * extension fallback) lets Media3 select the right progressive-media extractor.
  */
 internal fun resolvePlaybackMimeType(mimeType: String?, displayName: String, mediaType: MediaType): String? {
-  val normalized = mimeType?.trim()?.lowercase()?.takeIf {
-    it.isNotEmpty() && it != "application/octet-stream" && it != "application/*" && !it.endsWith("/*")
+  val normalized = mimeType
+    ?.substringBefore(';')
+    ?.trim()
+    ?.lowercase()
+    ?.takeIf { it.isNotEmpty() && it != "application/octet-stream" && it != "application/*" && !it.endsWith("/*") }
+
+  // Only pass a MIME hint that agrees with the indexed media type. Document providers
+  // sometimes report vendor/application MIME values for otherwise recognizable media.
+  val compatible = normalized?.takeIf { value ->
+    when (mediaType) {
+      MediaType.AUDIO -> value.startsWith("audio/") ||
+        value in setOf("application/ogg", "application/x-ogg", "application/flac", "application/x-flac")
+      MediaType.VIDEO -> value.startsWith("video/") ||
+        value in setOf("application/x-matroska", "application/vnd.rn-realmedia")
+    }
   }
-  if (normalized != null) return normalized
+  if (compatible != null) return compatible
 
   val extension = displayName.substringAfterLast('.', "").lowercase()
   return when (mediaType) {

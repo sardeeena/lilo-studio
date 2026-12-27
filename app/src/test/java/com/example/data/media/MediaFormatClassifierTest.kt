@@ -36,6 +36,13 @@ class MediaFormatClassifierTest {
   }
 
   @Test
+  fun `falls back to known extension when provider reports an unknown or mismatched MIME`() {
+    assertEquals(MediaType.AUDIO, MediaFormatClassifier.classify("application/x-vendor-audio", "demo.mp3"))
+    assertEquals(MediaType.VIDEO, MediaFormatClassifier.classify("application/octet-stream; charset=binary", "concert.mkv"))
+    assertNull(MediaFormatClassifier.classify("application/pdf", "manual.pdf"))
+  }
+
+  @Test
   fun `falls back to extension only when MIME is generic octet-stream or missing`() {
     assertEquals(
       MediaType.AUDIO,
